@@ -1,8 +1,9 @@
 //! `omerta` command line interface.
 #![allow(non_snake_case)]
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 mod args;
+mod console;
 mod secrets;
 mod ui;
 
@@ -87,7 +88,32 @@ impl From<io::Error> for CliError {
 
 type CliResult = Result<(), CliError>;
 
+/// Double clicked in the explorer without arguments: explain instead of
+/// flashing the help in a window that closes at once.
+fn explainDoubleClick() -> ExitCode {
+    use clap::CommandFactory;
+    let _ = Cli::command().print_help();
+    println!();
+    println!("This is the Omerta command line tool. It runs inside a terminal:");
+    println!(
+        "  1. Open PowerShell or cmd in this folder (Shift + right click > Open in Terminal)."
+    );
+    println!("  2. Run, for example:  .\\omerta.exe encrypt secret.pdf");
+    println!("  3. Run .\\omerta.exe help <command> for the options of each command.");
+    println!();
+    println!("For the graphical application use the Omerta installer or omerta-desktop.exe.");
+    println!();
+    print!("Press Enter to close...");
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    let _ = io::stdin().read_line(&mut line);
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
+    if std::env::args_os().len() == 1 && console::ownsConsole() {
+        return explainDoubleClick();
+    }
     let cli = Cli::parse();
     let cancel = CancelToken::new();
     {
