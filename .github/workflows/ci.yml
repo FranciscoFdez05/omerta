@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p omerta-core -p omerta-cli --all-targets -- -D warnings
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            binary: omerta.exe
+            artifact: omerta-windows-x64
+          - os: ubuntu-latest
+            binary: omerta
+            artifact: omerta-linux-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test core and CLI
+        run: cargo test -p omerta-core -p omerta-cli
+      - name: Multi-gigabyte streaming test
+        run: cargo test -p omerta-core --release --test large -- --ignored
+      - name: Build portable CLI
+        run: cargo build -p omerta-cli --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            target/release/${{ matrix.binary }}
+            LICENSE
+            README.md
+            README.en.md
+          if-no-files-found: error
+
+  desktop:
+    name: desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: omerta-desktop-windows-installer
+            bundle: target/release/bundle/nsis/*.exe
+          - os: ubuntu-22.04
+            artifact: omerta-desktop-linux
+            bundle: |
+              target/release/bundle/deb/*.deb
+              target/release/bundle/appimage/*.AppImage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crates/omerta-desktop/package-lock.json
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install frontend dependencies
+        working-directory: crates/omerta-desktop
+        run: npm ci
+      - name: Build frontend
+        working-directory: crates/omerta-desktop
+        run: npm run build
+      - name: Clippy (desktop)
+        run: cargo clippy -p omerta-desktop --all-targets -- -D warnings
+      - name: Build app and installer
+        working-directory: crates/omerta-desktop
+        run: npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.bundle }}
+          if-no-files-found: error
+
+  fuzz:
+    name: fuzz (60 s per target)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - run: cargo install cargo-fuzz --locked
+      - name: Run fuzz targets
+        run: |
+          for target in header public_key signed_stream; do
+            cargo fuzz run "$target" -- -max_total_time=60 -rss_limit_mb=2048
+          done
