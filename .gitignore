@@ -1,0 +1,9 @@
+/target
+**/target
+node_modules/
+dist/
+*.omerta-tmp-*
+/fuzz/corpus
+/fuzz/artifacts
+/fuzz/coverage
+crates/omerta-desktop/src-tauri/gen/

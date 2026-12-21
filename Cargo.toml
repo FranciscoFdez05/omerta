@@ -1,0 +1,33 @@
+﻿[workspace]
+resolver = "3"
+members = [
+    "crates/omerta-core",
+    "crates/omerta-cli",
+]
+# The desktop crate needs WebView system libraries on Linux; keep plain
+# `cargo build` / `cargo test` focused on core + CLI.
+default-members = ["crates/omerta-core", "crates/omerta-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Francisco Fernandez"]
+repository = "https://github.com/FranciscoFdez05/omerta"
+rust-version = "1.88"
+
+[workspace.dependencies]
+omerta-core = { path = "crates/omerta-core" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Crypto is painfully slow without optimizations; keep tests usable.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.test]
+opt-level = 1
