@@ -149,17 +149,63 @@ fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
     file.sync_all()
 }
 
-/// Import someone's public key (a `.omerta-pub` file) under a local name.
+/// Import a key file under a local name: someone's public key (`.omerta-pub`)
+/// or one of your own private keys (`.omerta-key`, for example made with
+/// `omerta keygen`). A private key is opened with its password first, so a
+/// wrong password or a damaged file is reported now and not at decryption
+/// time; it is stored as is, still encrypted with that password.
 #[tauri::command]
-pub fn import_public_key(app: AppHandle, path: String, name: String) -> Result<KeyEntry, UiError> {
-    let public = PublicKeyBundle::load(Path::new(&path))?;
-    let target = path_for(&app, &name, PUBLIC_EXT)?;
-    if target.exists() {
+pub fn import_key(
+    app: AppHandle,
+    path: String,
+    name: String,
+    password: Option<String>,
+) -> Result<KeyEntry, UiError> {
+    let source = Path::new(&path);
+    let isPrivate = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(PRIVATE_EXT));
+    let publicTarget = path_for(&app, &name, PUBLIC_EXT)?;
+
+    if !isPrivate {
+        let public = PublicKeyBundle::load(source)?;
+        if publicTarget.exists() {
+            return Err(UiError::usage(format!(
+                "a key named '{name}' already exists"
+            )));
+        }
+        fs::write(&publicTarget, public.to_armored())?;
+        return entry_for(&keys_dir(&app)?, &name);
+    }
+
+    let password = Zeroizing::new(password.unwrap_or_default());
+    if password.is_empty() {
+        return Err(UiError::usage(
+            "enter the password of the private key to import it",
+        ));
+    }
+    let armored = Zeroizing::new(fs::read_to_string(source)?);
+    let secret = SecretKeyBundle::from_encrypted_armored(&armored, password.as_bytes())?;
+    let privateTarget = path_for(&app, &name, PRIVATE_EXT)?;
+    if privateTarget.exists() {
         return Err(UiError::usage(format!(
-            "a key named '{name}' already exists"
+            "a private key named '{name}' already exists"
         )));
     }
-    fs::write(&target, public.to_armored())?;
+    // An existing public key under this name must be the matching half.
+    let publicArmored = secret.public().to_armored();
+    if publicTarget.exists() {
+        let existing = PublicKeyBundle::load(&publicTarget)?;
+        if existing.to_armored() != publicArmored {
+            return Err(UiError::usage(format!(
+                "a different key named '{name}' already exists"
+            )));
+        }
+    } else {
+        fs::write(&publicTarget, publicArmored)?;
+    }
+    write_private(&privateTarget, armored.as_bytes())?;
     entry_for(&keys_dir(&app)?, &name)
 }
 

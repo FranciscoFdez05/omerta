@@ -302,6 +302,7 @@ function fillKeySelect(select: HTMLSelectElement, keys: KeyEntry[], emptyLabel: 
 function renderKeyPickers(): void {
   const own = state.keys.filter((k) => k.hasPrivate);
   fillKeySelect(byId<HTMLSelectElement>("identity"), own, null);
+  byId("identityHint").classList.toggle("hidden", own.length > 0);
   fillKeySelect(byId<HTMLSelectElement>("signKey"), own, t("signNone"));
   fillKeySelect(byId<HTMLSelectElement>("signer"), state.keys, t("signerAny"));
   updateSignPasswordVisibility();
@@ -410,17 +411,29 @@ function setupKeys(): void {
     }
   });
 
+  byId("goToKeys").addEventListener("click", () => {
+    document.querySelector<HTMLButtonElement>('.tab[data-tab="keys"]')?.click();
+  });
+
   byId("importKey").addEventListener("click", async () => {
     const picked = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: "Omertà public key", extensions: ["omerta-pub"] }],
+      filters: [{ name: "Omertà key", extensions: ["omerta-pub", "omerta-key"] }],
     });
     if (typeof picked !== "string") return;
     let name = byId<HTMLInputElement>("importKeyName").value.trim();
-    if (!name) name = baseName(picked).replace(/\.omerta-pub$/i, "");
+    if (!name) name = baseName(picked).replace(/\.omerta-(pub|key)$/i, "");
+    const passwordInput = byId<HTMLInputElement>("importKeyPassword");
+    const isPrivate = /\.omerta-key$/i.test(picked);
+    if (isPrivate && !passwordInput.value) {
+      toast(t("errImportPassword"), true);
+      passwordInput.focus();
+      return;
+    }
     try {
-      await api.importPublicKey(picked, name);
+      await api.importKey(picked, name, isPrivate ? passwordInput.value : null);
+      passwordInput.value = "";
       byId<HTMLInputElement>("importKeyName").value = "";
       toast(t("keyImported", { name }));
       await refreshKeys();

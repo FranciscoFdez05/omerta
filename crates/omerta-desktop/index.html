@@ -111,8 +111,12 @@
                 <div class="only-decrypt">
                   <label class="field">
                     <span data-i18n="identity"></span>
-                    <select id="identity"></select>
+                    <select id="identity" data-i18n-placeholder="identityNone"></select>
                   </label>
+                  <p id="identityHint" class="hint hidden">
+                    <span data-i18n="identityHint"></span>
+                    <button id="goToKeys" class="link" data-i18n="goToKeys"></button>
+                  </p>
                   <label class="field">
                     <span data-i18n="identityPassword"></span>
                     <input id="identityPassword" type="password" autocomplete="off" />
@@ -191,6 +195,7 @@
             <h3 data-i18n="importKey"></h3>
             <p class="muted" data-i18n="importHint"></p>
             <label class="field"><span data-i18n="keyName"></span><input id="importKeyName" type="text" maxlength="64" /></label>
+            <label class="field"><span data-i18n="importPassword"></span><input id="importKeyPassword" type="password" autocomplete="off" /></label>
             <button id="importKey" class="secondary" data-i18n="importChoose"></button>
             <p class="muted small"><span data-i18n="keyFolder"></span> <code id="keyFolder"></code></p>
           </div>

@@ -92,8 +92,8 @@ export const api = {
   listKeys: () => invoke<KeyEntry[]>("list_keys"),
   generateKey: (name: string, password: string, postQuantum: boolean) =>
     invoke<KeyEntry>("generate_key", { name, password, postQuantum }),
-  importPublicKey: (path: string, name: string) =>
-    invoke<KeyEntry>("import_public_key", { path, name }),
+  importKey: (path: string, name: string, password: string | null) =>
+    invoke<KeyEntry>("import_key", { path, name, password }),
   exportPublicKey: (name: string, destination: string) =>
     invoke<void>("export_public_key", { name, destination }),
   deleteKey: (name: string) => invoke<void>("delete_key", { name }),

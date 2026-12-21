@@ -84,7 +84,7 @@ fn main() {
             jobs::cancel_job,
             keystore::list_keys,
             keystore::generate_key,
-            keystore::import_public_key,
+            keystore::import_key,
             keystore::export_public_key,
             keystore::delete_key,
             keystore::key_directory,

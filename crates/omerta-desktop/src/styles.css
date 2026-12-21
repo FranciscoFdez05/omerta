@@ -375,6 +375,31 @@ select.native-select {
   white-space: nowrap;
 }
 
+.dropdown-label.placeholder {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Keeps the height when the label is empty. */
+.dropdown-label::after {
+  content: "\200b";
+}
+
+.hint {
+  margin: -4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.hint .link {
+  padding: 0;
+  margin-left: 4px;
+}
+
 .dropdown-chevron {
   width: 8px;
   height: 8px;

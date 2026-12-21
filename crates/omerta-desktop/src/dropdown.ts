@@ -38,7 +38,8 @@ function enhance(select: HTMLSelectElement): void {
 
   const sync = () => {
     const current = select.selectedOptions[0];
-    label.textContent = current ? current.textContent : "";
+    label.textContent = current ? current.textContent : (select.getAttribute("placeholder") ?? "");
+    label.classList.toggle("placeholder", !current);
     button.disabled = select.disabled || select.options.length === 0;
   };
 
@@ -161,7 +162,7 @@ function enhance(select: HTMLSelectElement): void {
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["disabled"],
+    attributeFilter: ["disabled", "placeholder"],
   });
 
   sync();

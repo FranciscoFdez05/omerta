@@ -32,6 +32,10 @@ const es = {
   recipients: "Destinatarios",
   noKeys: "No hay claves. Créalas o impórtalas en la pestaña Claves.",
   identity: "Tu clave privada",
+  identityNone: "No tienes ninguna clave privada",
+  identityHint:
+    "Para descifrar con claves públicas necesitas tu clave privada. Genera un par o importa tu archivo .omerta-key.",
+  goToKeys: "Ir a Claves",
   identityPassword: "Contraseña de la clave privada",
   advanced: "Opciones avanzadas",
   signWith: "Firmar con",
@@ -58,8 +62,10 @@ const es = {
   keyPassword: "Contraseña de la clave privada",
   postQuantum: "Híbrido post-cuántico (ML-KEM-768)",
   generate: "Generar",
-  importKey: "Importar clave pública",
-  importHint: "Importa el archivo .omerta-pub de otra persona para poder cifrarle archivos.",
+  importKey: "Importar clave",
+  importHint:
+    "Un .omerta-pub de otra persona para cifrarle archivos, o tu propio .omerta-key (por ejemplo de omerta keygen) para descifrar.",
+  importPassword: "Contraseña (solo para .omerta-key)",
   importChoose: "Elegir archivo e importar",
   keyFolder: "Carpeta de claves:",
   myKeys: "Claves",
@@ -92,6 +98,7 @@ const es = {
   errPasswordEmpty: "Escribe una contraseña o añade un keyfile.",
   errNoSelection: "Añade al menos un archivo o carpeta.",
   errNoRecipients: "Selecciona al menos un destinatario.",
+  errImportPassword: "Escribe la contraseña de la clave privada para importarla.",
   errNoIdentity: "Selecciona tu clave privada.",
   errKeyName: "Escribe un nombre para la clave.",
   confirmDelete: "¿Eliminar la clave \"{name}\"? Si es un par propio, no podrás descifrar lo que te hayan cifrado con ella.",
@@ -151,6 +158,10 @@ const en: Dictionary = {
   recipients: "Recipients",
   noKeys: "No keys yet. Create or import them in the Keys tab.",
   identity: "Your private key",
+  identityNone: "You have no private key",
+  identityHint:
+    "Decrypting with public keys needs your private key. Generate a key pair or import your .omerta-key file.",
+  goToKeys: "Go to Keys",
   identityPassword: "Private key password",
   advanced: "Advanced options",
   signWith: "Sign with",
@@ -177,8 +188,10 @@ const en: Dictionary = {
   keyPassword: "Private key password",
   postQuantum: "Post-quantum hybrid (ML-KEM-768)",
   generate: "Generate",
-  importKey: "Import public key",
-  importHint: "Import someone's .omerta-pub file to encrypt files for them.",
+  importKey: "Import key",
+  importHint:
+    "Someone's .omerta-pub to encrypt files for them, or your own .omerta-key (for example from omerta keygen) to decrypt.",
+  importPassword: "Password (only for .omerta-key)",
   importChoose: "Choose file and import",
   keyFolder: "Key folder:",
   myKeys: "Keys",
@@ -211,6 +224,7 @@ const en: Dictionary = {
   errPasswordEmpty: "Enter a password or add a keyfile.",
   errNoSelection: "Add at least one file or folder.",
   errNoRecipients: "Select at least one recipient.",
+  errImportPassword: "Enter the private key password to import it.",
   errNoIdentity: "Select your private key.",
   errKeyName: "Enter a name for the key.",
   confirmDelete: "Delete the key \"{name}\"? If it is your own pair, files encrypted to it can no longer be decrypted.",
@@ -268,7 +282,8 @@ export function translateDocument(): void {
   document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((element) => {
     element.title = t(element.dataset.i18nTitle as MessageKey);
   });
-  document.querySelectorAll<HTMLInputElement>("[data-i18n-placeholder]").forEach((element) => {
-    element.placeholder = t(element.dataset.i18nPlaceholder as MessageKey);
+  document.querySelectorAll<HTMLElement>("[data-i18n-placeholder]").forEach((element) => {
+    // As an attribute so that selects (themed dropdowns) can show it too.
+    element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder as MessageKey));
   });
 }
