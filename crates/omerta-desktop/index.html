@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <title>Omertà</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="/logo.svg" alt="" class="brand-logo" />
+        <span class="brand-name">Omertà</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="work" data-i18n="tabWork"></button>
+        <button class="tab" data-tab="keys" data-i18n="tabKeys"></button>
+        <button class="tab" data-tab="settings" data-i18n="tabSettings"></button>
+      </nav>
+      <button id="themeToggle" class="icon-button" data-i18n-title="toggleTheme">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.5 5.5 0 0 1-7.54-7.54A9.1 9.1 0 0 0 12 3z" />
+        </svg>
+      </button>
+    </header>
+
+    <main>
+      <!-- Work tab -->
+      <section id="tab-work" class="tab-panel active">
+        <div class="work-grid">
+          <div class="column">
+            <div class="segmented" id="actionSelector">
+              <button data-action="encrypt" class="active" data-i18n="actionEncrypt"></button>
+              <button data-action="decrypt" data-i18n="actionDecrypt"></button>
+              <button data-action="verify" data-i18n="actionVerify"></button>
+            </div>
+
+            <div id="dropZone" class="drop-zone">
+              <img src="/logo.svg" alt="" class="drop-logo" />
+              <p class="drop-title" data-i18n="dropTitle"></p>
+              <p class="muted" data-i18n="dropHint"></p>
+              <div class="button-row">
+                <button id="addFiles" class="secondary" data-i18n="addFiles"></button>
+                <button id="addFolder" class="secondary" data-i18n="addFolder"></button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="selection"></h3>
+                <button id="clearSelection" class="link" data-i18n="clear"></button>
+              </div>
+              <ul id="selectionList" class="selection-list"></ul>
+              <p id="selectionEmpty" class="muted" data-i18n="selectionEmpty"></p>
+            </div>
+          </div>
+
+          <div class="column">
+            <div class="card options">
+              <h3 data-i18n="options"></h3>
+
+              <label class="field">
+                <span data-i18n="mode"></span>
+                <div class="segmented small" id="modeSelector">
+                  <button data-mode="sym" class="active" data-i18n="modeSym"></button>
+                  <button data-mode="asym" data-i18n="modeAsym"></button>
+                </div>
+              </label>
+
+              <div class="only-encrypt field">
+                <span data-i18n="algorithm"></span>
+                <select id="algorithm">
+                  <option value="xchacha20-poly1305">XChaCha20-Poly1305</option>
+                  <option value="aes-256-gcm">AES-256-GCM</option>
+                  <option value="aes-256-gcm-siv">AES-256-GCM-SIV</option>
+                  <option value="cascade">AES-256-GCM + XChaCha20-Poly1305</option>
+                </select>
+              </div>
+
+              <div class="only-sym">
+                <label class="field">
+                  <span data-i18n="password"></span>
+                  <input id="password" type="password" autocomplete="new-password" />
+                </label>
+                <div class="strength only-encrypt"><div id="strengthBar"></div></div>
+                <label class="field only-encrypt">
+                  <span data-i18n="confirmPassword"></span>
+                  <input id="passwordConfirm" type="password" autocomplete="new-password" />
+                </label>
+                <div class="field">
+                  <span data-i18n="keyfiles"></span>
+                  <div class="chips" id="keyfileList"></div>
+                  <button id="addKeyfile" class="link" data-i18n="addKeyfile"></button>
+                </div>
+                <label class="field only-encrypt">
+                  <span data-i18n="kdf"></span>
+                  <select id="kdf">
+                    <option value="argon2id" data-i18n="kdfStandard"></option>
+                    <option value="argon2id:m=1048576,t=4,p=4" data-i18n="kdfHigh"></option>
+                    <option value="argon2id:m=65536,t=3,p=4" data-i18n="kdfFast"></option>
+                    <option value="scrypt" data-i18n="kdfScrypt"></option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="only-asym">
+                <div class="field only-encrypt">
+                  <span data-i18n="recipients"></span>
+                  <div id="recipientList" class="check-list"></div>
+                </div>
+                <div class="only-decrypt">
+                  <label class="field">
+                    <span data-i18n="identity"></span>
+                    <select id="identity"></select>
+                  </label>
+                  <label class="field">
+                    <span data-i18n="identityPassword"></span>
+                    <input id="identityPassword" type="password" autocomplete="off" />
+                  </label>
+                </div>
+              </div>
+
+              <details class="advanced">
+                <summary data-i18n="advanced"></summary>
+                <div class="only-encrypt">
+                  <label class="field">
+                    <span data-i18n="signWith"></span>
+                    <select id="signKey"></select>
+                  </label>
+                  <label class="field" id="signPasswordField">
+                    <span data-i18n="signPassword"></span>
+                    <input id="signPassword" type="password" autocomplete="off" />
+                  </label>
+                  <label class="field">
+                    <span data-i18n="folderMode"></span>
+                    <select id="folderMode">
+                      <option value="container" data-i18n="folderContainer"></option>
+                      <option value="perFile" data-i18n="folderPerFile"></option>
+                    </select>
+                  </label>
+                  <label class="check"><input id="compress" type="checkbox" /> <span data-i18n="compress"></span></label>
+                  <label class="check"><input id="shred" type="checkbox" /> <span data-i18n="shred"></span></label>
+                  <p id="shredWarning" class="warning hidden"></p>
+                </div>
+                <label class="field only-decrypt">
+                  <span data-i18n="requireSigner"></span>
+                  <select id="signer"></select>
+                </label>
+                <div class="field not-verify">
+                  <span data-i18n="outputDir"></span>
+                  <div class="inline">
+                    <input id="outputDir" type="text" readonly data-i18n-placeholder="outputBeside" />
+                    <button id="chooseOutput" class="secondary" data-i18n="choose"></button>
+                    <button id="clearOutput" class="link" data-i18n="clear"></button>
+                  </div>
+                </div>
+                <label class="check not-verify"><input id="force" type="checkbox" /> <span data-i18n="force"></span></label>
+                <label class="field">
+                  <span data-i18n="threads"></span>
+                  <input id="threads" type="number" min="0" max="64" value="0" />
+                </label>
+              </details>
+
+              <button id="start" class="primary" data-i18n="start"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 data-i18n="queue"></h3>
+            <button id="clearFinished" class="link" data-i18n="clearFinished"></button>
+          </div>
+          <div id="jobList" class="job-list"></div>
+          <p id="jobEmpty" class="muted" data-i18n="queueEmpty"></p>
+        </div>
+      </section>
+
+      <!-- Keys tab -->
+      <section id="tab-keys" class="tab-panel">
+        <div class="work-grid">
+          <div class="card">
+            <h3 data-i18n="generateKey"></h3>
+            <label class="field"><span data-i18n="keyName"></span><input id="newKeyName" type="text" maxlength="64" /></label>
+            <label class="field"><span data-i18n="keyPassword"></span><input id="newKeyPassword" type="password" autocomplete="new-password" /></label>
+            <label class="field"><span data-i18n="confirmPassword"></span><input id="newKeyPasswordConfirm" type="password" autocomplete="new-password" /></label>
+            <label class="check"><input id="newKeyPq" type="checkbox" /> <span data-i18n="postQuantum"></span></label>
+            <button id="generateKey" class="primary" data-i18n="generate"></button>
+          </div>
+          <div class="card">
+            <h3 data-i18n="importKey"></h3>
+            <p class="muted" data-i18n="importHint"></p>
+            <label class="field"><span data-i18n="keyName"></span><input id="importKeyName" type="text" maxlength="64" /></label>
+            <button id="importKey" class="secondary" data-i18n="importChoose"></button>
+            <p class="muted small"><span data-i18n="keyFolder"></span> <code id="keyFolder"></code></p>
+          </div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="myKeys"></h3>
+          <table class="key-table">
+            <thead>
+              <tr>
+                <th data-i18n="keyName"></th>
+                <th data-i18n="fingerprint"></th>
+                <th data-i18n="keyType"></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="keyRows"></tbody>
+          </table>
+          <p id="keysEmpty" class="muted" data-i18n="keysEmpty"></p>
+        </div>
+      </section>
+
+      <!-- Settings tab -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card narrow">
+          <h3 data-i18n="tabSettings"></h3>
+          <label class="field">
+            <span data-i18n="language"></span>
+            <select id="language">
+              <option value="es">Español</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="theme"></span>
+            <select id="theme">
+              <option value="system" data-i18n="themeSystem"></option>
+              <option value="light" data-i18n="themeLight"></option>
+              <option value="dark" data-i18n="themeDark"></option>
+            </select>
+          </label>
+          <div id="shellIntegration" class="field hidden">
+            <label class="check"><input id="shellToggle" type="checkbox" /> <span data-i18n="shellIntegration"></span></label>
+            <p class="muted small" data-i18n="shellHint"></p>
+          </div>
+          <hr />
+          <p class="muted small" data-i18n="about"></p>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

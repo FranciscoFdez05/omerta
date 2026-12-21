@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "omerta-cli"
 description = "Omerta command line: encrypt and decrypt files and folders"
 version.workspace = true
@@ -6,7 +6,6 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-rust-version.workspace = true
 
 [[bin]]
 name = "omerta"
