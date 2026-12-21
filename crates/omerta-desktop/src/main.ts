@@ -15,6 +15,7 @@ import {
   type ProgressEvent,
   type ShellRequest,
 } from "./api";
+import { enhanceSelects } from "./dropdown";
 import { errorText, getLanguage, setLanguage, t, translateDocument, type Language } from "./i18n";
 
 // ------------------------------------------------------------------ state
@@ -745,6 +746,7 @@ async function boot(): Promise<void> {
   setLanguage(savedLanguage ?? systemLanguage);
   applyTheme(currentTheme());
   translateDocument();
+  enhanceSelects();
 
   setupTabs();
   setupSelection();
