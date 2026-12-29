@@ -37,6 +37,7 @@ Omertà es un workspace de Cargo con tres crates. Toda la criptografía está en
 | `crates/omerta-desktop/src-tauri/` | Parte en Rust: trabajos, claves e integración con el sistema |
 | `docs/FORMAT.md` | Especificación del formato `.omerta` |
 | `fuzz/` | Objetivos de `cargo-fuzz` |
+| `scripts/` | Avisos de licencia, archivos de la release y su prueba |
 | `assets/` | Logo y capturas |
 | `.github/workflows/ci.yml` | Integración continua |
 
@@ -110,6 +111,7 @@ Los límites se aplican también al leer, para que un archivo malicioso no agote
 | `keygen` | Genera un par de claves |
 | `inspect` | Muestra la cabecera sin descifrar |
 | `verify` | Comprueba la integridad |
+| `licenses` | Muestra la licencia de Omertà y las de los componentes incluidos |
 
 Todos aceptan `-q` o `--quiet`, que oculta las barras de progreso.
 
@@ -217,7 +219,7 @@ Solo hay una instancia: si la aplicación ya está abierta, recibe las rutas.
 | `list_keys`, `generate_key`, `import_key`, `export_public_key`, `delete_key`, `key_directory` | Gestor de claves |
 | `initial_request` | Rutas recibidas al arrancar |
 | `shell_integration_status`, `set_shell_integration` | Menú contextual de Windows |
-| `default_threads`, `shred_warning` | Número de CPU y aviso del borrado seguro |
+| `default_threads`, `shred_warning`, `licenses` | Número de CPU, aviso del borrado seguro y licencias |
 
 | Evento | Cuándo se emite |
 |---|---|
@@ -274,9 +276,10 @@ El fuzzing necesita Rust nightly y `cargo install cargo-fuzz --locked`.
 | Trabajo | Qué hace |
 |---|---|
 | `lint` | Formato y Clippy del núcleo y la terminal |
-| `test` | Pruebas, incluida la de 3 GiB, y binario de la terminal en Windows y Linux |
-| `desktop` | Clippy, compilación e instaladores en Windows y Ubuntu 22.04, con Node.js 22 |
+| `test` | Pruebas del núcleo y la terminal, incluida la de 3 GiB, en Windows y Linux |
+| `package` | Clippy y pruebas del escritorio, archivos de la release y prueba de esos archivos, en Windows (x64, x86 y ARM64) y Ubuntu 22.04 (x64 y ARM64) |
 | `fuzz` | 60 segundos por objetivo |
+| `release` | Solo con una etiqueta `v*`: crea la release en borrador |
 
 ## Publicación
 
@@ -289,7 +292,8 @@ El fuzzing necesita Rust nightly y `cargo install cargo-fuzz --locked`.
    | `crates/omerta-desktop/src-tauri/tauri.conf.json` | `version` |
 
 2. Ejecuta `cargo build` y `npm install --package-lock-only` para actualizar `Cargo.lock` y `package-lock.json`. `fuzz/Cargo.lock` también guarda la versión de `omerta-core`.
-3. Pasa los cambios de "Unreleased" a la nueva versión en [CHANGELOG.md](CHANGELOG.md).
-4. Actualiza la insignia de versión en los dos README.
-5. Sube la etiqueta `vX.Y.Z` y espera a que termine el CI.
-6. Crea la release en GitHub con los artefactos del CI. El flujo no la crea por sí solo.
+3. Si han cambiado las dependencias, ejecuta `python scripts/third_party_notices.py` para regenerar `THIRD-PARTY-NOTICES.txt`.
+4. Añade a [CHANGELOG.md](CHANGELOG.md) la sección `## X.Y.Z (fecha)`, en español. El CI la usa como descripción de la release y le añade `.github/release-install.md`.
+5. Actualiza la insignia de versión y los enlaces de descarga en los dos README.
+6. Sube los cambios, espera a que pase el CI y sube la etiqueta `vX.Y.Z`. El CI crea la release en borrador con todos los archivos y `SHA256SUMS`.
+7. Revisa el borrador y publícalo.

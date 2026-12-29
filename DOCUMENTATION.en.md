@@ -37,6 +37,7 @@ Plain `cargo build` and `cargo test` only cover the core and the command-line to
 | `crates/omerta-desktop/src-tauri/` | Rust side: jobs, keys and system integration |
 | `docs/FORMAT.md` | `.omerta` format specification |
 | `fuzz/` | `cargo-fuzz` targets |
+| `scripts/` | License notices, release files and their trial |
 | `assets/` | Logo and screenshots |
 | `.github/workflows/ci.yml` | Continuous integration |
 
@@ -110,6 +111,7 @@ The limits also apply when reading, so that a malicious file cannot exhaust the 
 | `keygen` | Generates a key pair |
 | `inspect` | Shows the header without decrypting |
 | `verify` | Checks integrity |
+| `licenses` | Shows the license of Omertà and those of the included components |
 
 They all accept `-q` or `--quiet`, which hides the progress bars.
 
@@ -217,7 +219,7 @@ There is a single instance: if the app is already open, it receives the paths.
 | `list_keys`, `generate_key`, `import_key`, `export_public_key`, `delete_key`, `key_directory` | Key manager |
 | `initial_request` | Paths received at startup |
 | `shell_integration_status`, `set_shell_integration` | Windows context menu |
-| `default_threads`, `shred_warning` | Number of CPUs and secure deletion warning |
+| `default_threads`, `shred_warning`, `licenses` | Number of CPUs, secure deletion warning and licenses |
 
 | Event | When it is emitted |
 |---|---|
@@ -274,9 +276,10 @@ Fuzzing needs nightly Rust and `cargo install cargo-fuzz --locked`.
 | Job | What it does |
 |---|---|
 | `lint` | Formatting and Clippy for the core and the command-line tool |
-| `test` | Tests, including the 3 GiB one, and the command-line binary on Windows and Linux |
-| `desktop` | Clippy, build and installers on Windows and Ubuntu 22.04, with Node.js 22 |
+| `test` | Core and command-line tests, including the 3 GiB one, on Windows and Linux |
+| `package` | Desktop Clippy and tests, release files and a trial of those files, on Windows (x64, x86 and ARM64) and Ubuntu 22.04 (x64 and ARM64) |
 | `fuzz` | 60 seconds per target |
+| `release` | Only for a `v*` tag: creates the draft release |
 
 ## Publishing
 
@@ -289,7 +292,8 @@ Fuzzing needs nightly Rust and `cargo install cargo-fuzz --locked`.
    | `crates/omerta-desktop/src-tauri/tauri.conf.json` | `version` |
 
 2. Run `cargo build` and `npm install --package-lock-only` to update `Cargo.lock` and `package-lock.json`. `fuzz/Cargo.lock` also stores the `omerta-core` version.
-3. Move the changes from "Unreleased" to the new version in [CHANGELOG.md](CHANGELOG.md).
-4. Update the version badge in both READMEs.
-5. Push the `vX.Y.Z` tag and wait for CI to finish.
-6. Create the release on GitHub with the CI artifacts. The workflow does not create it by itself.
+3. If the dependencies have changed, run `python scripts/third_party_notices.py` to regenerate `THIRD-PARTY-NOTICES.txt`.
+4. Add the `## X.Y.Z (date)` section to [CHANGELOG.md](CHANGELOG.md), in Spanish. CI uses it as the release description and appends `.github/release-install.md`.
+5. Update the version badge and the download links in both READMEs.
+6. Push the changes, wait for CI to pass and push the `vX.Y.Z` tag. CI creates a draft release with all the files and `SHA256SUMS`.
+7. Check the draft and publish it.

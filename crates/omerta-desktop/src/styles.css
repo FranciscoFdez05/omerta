@@ -956,6 +956,38 @@ body[data-action="encrypt"][data-format="age"] .no-age {
   white-space: nowrap;
 }
 
+/* ---------------------------------------------------------- licenses */
+
+#showLicenses {
+  align-self: flex-start;
+  margin: 6px 0 0 -6px;
+}
+
+.licenses {
+  width: min(760px, 90vw);
+  height: 80vh;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.licenses .card-header {
+  margin: 0;
+}
+
+.licenses pre {
+  height: calc(100% - var(--strip));
+  margin: 0;
+  padding: var(--gap);
+  overflow: auto;
+  font: 12px/16px Consolas, "Ubuntu Mono", monospace;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
 /* -------------------------------------------------------- status bar */
 
 .statusbar,

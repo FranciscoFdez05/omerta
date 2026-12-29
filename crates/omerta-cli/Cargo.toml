@@ -19,6 +19,10 @@ indicatif = "0.18.6"
 rpassword = "7.5.5"
 zeroize = "1.9.2"
 
+[build-dependencies]
+static_vcruntime = "3.0.0"
+winresource = "0.1.34"
+
 [dev-dependencies]
 assert_cmd = "2.2.2"
 predicates = "3.1.4"

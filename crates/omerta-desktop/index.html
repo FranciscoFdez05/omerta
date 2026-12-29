@@ -265,6 +265,7 @@
           </div>
           <hr />
           <p class="muted small" data-i18n="about"></p>
+          <button id="showLicenses" class="link" data-i18n="licenses"></button>
         </div>
       </section>
     </main>
@@ -273,6 +274,14 @@
       <span id="statusSelection"></span>
       <span id="statusVersion"></span>
     </footer>
+
+    <dialog id="licensesDialog" class="licenses">
+      <div class="card-header">
+        <h3 data-i18n="licenses"></h3>
+        <button id="closeLicenses" class="link" data-i18n="close"></button>
+      </div>
+      <pre id="licensesText" tabindex="0"></pre>
+    </dialog>
 
     <div id="toast" class="toast hidden"></div>
     <script type="module" src="/src/main.ts"></script>

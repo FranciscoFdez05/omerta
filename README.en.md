@@ -10,7 +10,7 @@
 <h1 align="center">Omertà</h1>
 
 <p align="center">
-	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.1.0-3DDC97" alt="Version 0.1.0" /></a>
+	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.0.0-3DDC97" alt="Version 1.0.0" /></a>
 	<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
 
@@ -56,10 +56,10 @@ Omertà encrypts individual files and folders with authenticated encryption. It 
 
 | | Windows | Linux |
 |---|---|---|
-| Terminal (`omerta`) | 64-bit Windows 10 or 11 | x86_64, recent distribution |
-| Desktop | 64-bit Windows 10 or 11 with WebView2 (included in Windows 11) | x86_64 with WebKitGTK 4.1 |
+| Terminal (`omerta`) | Windows 10 or 11 | glibc 2.35 or later |
+| Desktop | Windows 10 or 11 with WebView2 | glibc 2.35 or later and WebKitGTK 4.1 |
 
-On an older Linux system, build the command-line tool from source: the CI binary is built on `ubuntu-latest`.
+There are versions for x64, x86 and ARM64 on Windows, and for x64 and ARM64 on Linux. WebView2 comes with Windows 11 and with up-to-date Windows 10; the installer downloads it if it is missing. Ubuntu 22.04 and Debian 12 meet the Linux requirements; on an older one, build the command-line tool from source.
 
 **To build it**
 
@@ -72,21 +72,27 @@ On an older Linux system, build the command-line tool from source: the CI binary
 
 ## 📦 Installation guide ⚙
 
-### Download the CI binaries
+### Download
 
-There are no published versions in Releases yet. CI generates these artifacts on every run, and you can download them from the [Actions](https://github.com/FranciscoFdez05/omerta/actions) tab with a GitHub account:
+| Windows | Installer | Portable | Terminal |
+|---|---|---|---|
+| x64 (AMD or Intel) | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-x64.exe) |
+| x86 (32-bit) | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-x86.exe) |
+| ARM64 | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-arm64.exe) |
 
-| Artifact | Contents |
+| Linux | Desktop and terminal |
 |---|---|
-| `omerta-desktop-windows-installer` | Desktop app installer for Windows |
-| `omerta-desktop-linux` | Desktop app for Linux: `.deb` package and AppImage |
-| `omerta-windows-x64` | Portable `omerta.exe` for the terminal, no installation needed |
-| `omerta-linux-x64` | `omerta` for the Linux terminal |
+| x64 | [Download](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-1.0.0-linux-x64.tar.gz) |
+| ARM64 | [Download](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-1.0.0-linux-arm64.tar.gz) |
 
-1. Open the latest successful run and download the artifact for your system.
-2. Unzip the file.
-3. For the desktop app, open the installer, the `.deb` or the AppImage. The Windows installer does not need administrator rights.
-4. For the terminal, copy `omerta.exe` or `omerta` to a folder on your `PATH`.
+If in doubt, choose **x64**. All the files are in the [latest version](https://github.com/FranciscoFdez05/omerta/releases/latest).
+
+- **Installer**: does not need administrator rights. It creates the Start menu entry and associates `.omerta` files; the desktop icon is optional. If you already had Omertà, it updates it. Before uninstalling, turn off the context menu entry in **Settings** if you added it.
+- **Portable**: the desktop app in a single `.exe`, no installation. Keys are stored in your Windows user profile, not next to the `.exe`.
+- **Terminal**: rename the file to `omerta.exe` and copy it to a folder on your `PATH`.
+- **Linux**: extract the file with `tar -xzf` and copy `omerta` (terminal) and `omerta-desktop` (desktop) to a folder on your `PATH`.
+
+The `.exe` files are not digitally signed, so Windows SmartScreen may show a warning. To check a download, compare the result of `Get-FileHash file.exe` with the [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/SHA256SUMS) file.
 
 ### Build from source
 
@@ -113,7 +119,7 @@ There are no published versions in Releases yet. CI generates these artifacts on
    npx tauri build
    ```
 
-   The installers are in `target/release/bundle/`.
+   The executable is in `target/release/` and the installers in `target/release/bundle/`.
 
 ## 📋 User guide 🕹
 
@@ -122,7 +128,7 @@ There are no published versions in Releases yet. CI generates these artifacts on
 1. In **Encrypt and decrypt**, choose **Encrypt**, **Decrypt** or **Verify**.
 2. Drop files or folders onto the window, or use **Add files** and **Add folder**. If everything you drop is `.omerta`, the app switches to **Decrypt** by itself.
 3. Choose the mode: **Password** or **Public keys**.
-4. When encrypting, choose the algorithm and the compression. Signing, folder mode, secure deletion and output folder are under **Advanced options**.
+4. When encrypting, choose the format (`.omerta`, ZIP or age), the algorithm and the compression. Signing, folder mode, secure deletion and output folder are under **Advanced options**.
 5. Press the **Encrypt**, **Decrypt** or **Verify** button at the end. The job appears in the **Job queue** with its progress, and you can cancel it.
 
 | Tab | What you can do |
@@ -134,6 +140,7 @@ When you double-click a `.omerta` file, Omertà opens with it ready to decrypt.
 
 | Setting | Default |
 |---|---|
+| Format | Omertà (`.omerta`) |
 | Algorithm | XChaCha20-Poly1305 |
 | Compression | None |
 | Key derivation | Argon2id standard (256 MiB) |
@@ -233,7 +240,7 @@ tar c folder | omerta encrypt - > folder.tar.omerta   # standard input to standa
 | `--threads` | Files in parallel (`0` = one per CPU) | `0` |
 | `--force` | Overwrites existing outputs | No |
 
-`omerta help <command>` shows every option of each command.
+`omerta help <command>` shows every option of each command, and `omerta licenses` the licenses of the included components.
 
 **Exit codes**
 
@@ -263,7 +270,7 @@ Read [SECURITY.md](SECURITY.md) for the full threat model.
 
 | Problem | Solution |
 |---|---|
-| `omerta.exe` only shows the help when you double-click it | It is the command-line tool: run it from PowerShell or cmd, or use the desktop app |
+| The command-line tool only shows the help when you double-click it | It is the command-line tool: run it from PowerShell or cmd, or use the desktop app |
 | The output already exists | Use `--force` or turn on **Overwrite existing outputs** |
 | The app says you have no private key | Generate a pair or import your `.omerta-key` file in **Keys** |
 | It won't decrypt even though the password is right | Check that you add the same keyfiles and that not a single byte of them has changed |
@@ -296,16 +303,13 @@ If you find a security problem, **do not open a public issue**: follow the instr
 
 ### Publishing a version
 
-1. Change the version in `Cargo.toml`, `crates/omerta-desktop/package.json` and `crates/omerta-desktop/src-tauri/tauri.conf.json`.
-2. Write down the changes in [CHANGELOG.md](CHANGELOG.md).
-3. Push a `vX.Y.Z` tag. CI runs the tests and builds the binaries.
-4. Create the release on GitHub and attach the binaries. This step is manual.
+The steps are in the [documentation](DOCUMENTATION.en.md#publishing). When a `vX.Y.Z` tag is pushed, CI runs the tests, builds every file and creates a draft release.
 
 ## 📜 License
 
 Omertà is distributed under the MIT license. See [LICENSE](LICENSE).
 
-Dependencies keep their own licenses. The main ones, such as RustCrypto and Tauri, use MIT or Apache-2.0; dalek and the `zstd` crate use BSD-3-Clause.
+Dependencies keep their own licenses. The main ones, such as RustCrypto and Tauri, use MIT or Apache-2.0; dalek and the `zstd` crate use BSD-3-Clause. The full list is in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and also inside the program: under **Settings > Licenses** and with `omerta licenses`.
 
 ---
 

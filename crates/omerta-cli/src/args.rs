@@ -36,6 +36,8 @@ pub enum Command {
     Inspect(InspectArgs),
     /// Check the integrity of encrypted files.
     Verify(VerifyArgs),
+    /// Show the licenses of Omerta and of the components it includes.
+    Licenses,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]

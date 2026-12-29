@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
@@ -30,13 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            binary: omerta.exe
-            artifact: omerta-windows-x64
-          - os: ubuntu-latest
-            binary: omerta
-            artifact: omerta-linux-x64
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -45,39 +42,29 @@ jobs:
         run: cargo test -p omerta-core -p omerta-cli
       - name: Multi-gigabyte streaming test
         run: cargo test -p omerta-core --release --test large -- --ignored
-      - name: Build portable CLI
-        run: cargo build -p omerta-cli --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: |
-            target/release/${{ matrix.binary }}
-            LICENSE
-            README.md
-            README.en.md
-          if-no-files-found: error
 
-  desktop:
-    name: desktop (${{ matrix.os }})
+  package:
+    name: package (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            artifact: omerta-desktop-windows-installer
-            bundle: target/release/bundle/nsis/*.exe
-          - os: ubuntu-22.04
-            artifact: omerta-desktop-linux
-            bundle: |
-              target/release/bundle/deb/*.deb
-              target/release/bundle/appimage/*.AppImage
+          - { name: win-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: win-x86, os: windows-latest, target: i686-pc-windows-msvc }
+          - { name: win-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          # Ubuntu 22.04 keeps the binaries working on older distributions.
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { name: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -87,7 +74,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xvfb
       - name: Install frontend dependencies
         working-directory: crates/omerta-desktop
         run: npm ci
@@ -95,14 +82,32 @@ jobs:
         working-directory: crates/omerta-desktop
         run: npm run build
       - name: Clippy (desktop)
-        run: cargo clippy -p omerta-desktop --all-targets -- -D warnings
+        run: cargo clippy -p omerta-desktop --all-targets --target ${{ matrix.target }} -- -D warnings
+      - name: Test (desktop)
+        run: cargo test -p omerta-desktop --target ${{ matrix.target }}
+      - name: Build CLI
+        run: cargo build -p omerta-cli --release --target ${{ matrix.target }}
       - name: Build app and installer
+        if: runner.os == 'Windows'
         working-directory: crates/omerta-desktop
-        run: npx tauri build
+        run: npx tauri build --ci --target ${{ matrix.target }} --bundles nsis
+      - name: Build app
+        if: runner.os == 'Linux'
+        working-directory: crates/omerta-desktop
+        run: npx tauri build --ci --target ${{ matrix.target }} --no-bundle
+      - name: Package
+        run: python scripts/package.py ${{ matrix.name }} target/${{ matrix.target }}/release dist
+      - name: Try the packaged files (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/smoke_test.ps1 -Folder dist
+      - name: Try the packaged files (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/smoke_test.sh dist
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.bundle }}
+          name: omerta-${{ matrix.name }}
+          path: dist/*
           if-no-files-found: error
 
   fuzz:
@@ -120,3 +125,30 @@ jobs:
           for target in header public_key signed_stream; do
             cargo fuzz run "$target" -- -max_total_time=60 -rss_limit_mb=2048
           done
+
+  # Creates a draft: check it and publish it by hand.
+  release:
+    name: draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, test, package, fuzz]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          python3 scripts/release_notes.py "$version" > notes.md
+          (cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          cat dist/SHA256SUMS
+          test "$(ls dist | wc -l)" -eq 12
+          gh release create "$TAG" --draft --verify-tag --latest \
+            --title "Omertà $version" --notes-file notes.md dist/*

@@ -92,16 +92,21 @@ type CliResult = Result<(), CliError>;
 /// flashing the help in a window that closes at once.
 fn explainDoubleClick() -> ExitCode {
     use clap::CommandFactory;
+    // The published file name includes the version and the architecture.
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "omerta.exe".into());
     let _ = Cli::command().print_help();
     println!();
     println!("This is the Omerta command line tool. It runs inside a terminal:");
     println!(
         "  1. Open PowerShell or cmd in this folder (Shift + right click > Open in Terminal)."
     );
-    println!("  2. Run, for example:  .\\omerta.exe encrypt secret.pdf");
-    println!("  3. Run .\\omerta.exe help <command> for the options of each command.");
+    println!("  2. Run, for example:  .\\{exe} encrypt secret.pdf");
+    println!("  3. Run .\\{exe} help <command> for the options of each command.");
     println!();
-    println!("For the graphical application use the Omerta installer or omerta-desktop.exe.");
+    println!("For the graphical application use the Omerta installer or the portable version.");
     println!();
     print!("Press Enter to close...");
     let _ = io::stdout().flush();
@@ -127,6 +132,7 @@ fn main() -> ExitCode {
         Command::Keygen(args) => cmd_keygen(args),
         Command::Inspect(args) => cmd_inspect(args),
         Command::Verify(args) => cmd_verify(args, cli.quiet, &cancel),
+        Command::Licenses => cmd_licenses(),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -136,6 +142,22 @@ fn main() -> ExitCode {
             }
             ExitCode::from(error.code)
         }
+    }
+}
+
+/// A closed pipe (`omerta licenses | more`) is not an error.
+fn cmd_licenses() -> CliResult {
+    let mut out = io::stdout().lock();
+    match write!(
+        out,
+        "{}\n{}",
+        omerta_core::LICENSE,
+        omerta_core::THIRD_PARTY_NOTICES
+    ) {
+        Err(error) if error.kind() != io::ErrorKind::BrokenPipe => {
+            Err(CliError::from(Error::Io(error)))
+        }
+        _ => Ok(()),
     }
 }
 

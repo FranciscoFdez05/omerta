@@ -62,6 +62,15 @@ fn shred_warning() -> &'static str {
     omerta_core::shred::SSD_WARNING
 }
 
+#[tauri::command]
+fn licenses() -> String {
+    format!(
+        "{}\n{}",
+        omerta_core::LICENSE,
+        omerta_core::THIRD_PARTY_NOTICES
+    )
+}
+
 fn main() {
     tauri::Builder::default()
         // Must be first: a second launch (Explorer verb, double click on a
@@ -80,6 +89,7 @@ fn main() {
             inspect_file,
             default_threads,
             shred_warning,
+            licenses,
             jobs::start_job,
             jobs::cancel_job,
             keystore::list_keys,

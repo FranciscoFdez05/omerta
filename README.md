@@ -10,7 +10,7 @@
 <h1 align="center">Omertà</h1>
 
 <p align="center">
-	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-0.1.0-3DDC97" alt="Versión 0.1.0" /></a>
+	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-1.0.0-3DDC97" alt="Versión 1.0.0" /></a>
 	<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT" /></a>
 </p>
 
@@ -56,10 +56,10 @@ Omertà cifra archivos y carpetas sueltos con cifrado autenticado. Se inspira en
 
 | | Windows | Linux |
 |---|---|---|
-| Terminal (`omerta`) | Windows 10 u 11 de 64 bits | x86_64, distribución reciente |
-| Escritorio | Windows 10 u 11 de 64 bits con WebView2 (incluido en Windows 11) | x86_64 con WebKitGTK 4.1 |
+| Terminal (`omerta`) | Windows 10 u 11 | glibc 2.35 o posterior |
+| Escritorio | Windows 10 u 11 con WebView2 | glibc 2.35 o posterior y WebKitGTK 4.1 |
 
-En un Linux antiguo, compila la herramienta de terminal desde el código: el binario del CI se genera en `ubuntu-latest`.
+Hay versiones para x64, x86 y ARM64 en Windows, y para x64 y ARM64 en Linux. WebView2 viene con Windows 11 y con los Windows 10 actualizados; el instalador lo descarga si falta. Ubuntu 22.04 y Debian 12 cumplen los requisitos de Linux; en uno más antiguo, compila la herramienta de terminal desde el código.
 
 **Para compilarlo**
 
@@ -72,21 +72,27 @@ En un Linux antiguo, compila la herramienta de terminal desde el código: el bin
 
 ## 📦 Guía de instalación ⚙
 
-### Descargar los binarios del CI
+### Descargar
 
-Todavía no hay versiones publicadas en Releases. El CI genera estos artefactos en cada ejecución, y se descargan desde la pestaña [Actions](https://github.com/FranciscoFdez05/omerta/actions) con una cuenta de GitHub:
+| Windows | Instalador | Portable | Terminal |
+|---|---|---|---|
+| x64 (AMD o Intel) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-x64.exe) |
+| x86 (32 bits) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-x86.exe) |
+| ARM64 | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-arm64.exe) |
 
-| Artefacto | Contenido |
+| Linux | Escritorio y terminal |
 |---|---|
-| `omerta-desktop-windows-installer` | Instalador de la aplicación de escritorio para Windows |
-| `omerta-desktop-linux` | Aplicación de escritorio para Linux: paquete `.deb` y AppImage |
-| `omerta-windows-x64` | `omerta.exe` portable para la terminal, sin instalación |
-| `omerta-linux-x64` | `omerta` para la terminal de Linux |
+| x64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-1.0.0-linux-x64.tar.gz) |
+| ARM64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-1.0.0-linux-arm64.tar.gz) |
 
-1. Abre la última ejecución correcta y descarga el artefacto de tu sistema.
-2. Descomprime el archivo.
-3. Para el escritorio, abre el instalador, el `.deb` o el AppImage. El instalador de Windows no necesita permisos de administrador.
-4. Para la terminal, copia `omerta.exe` u `omerta` a una carpeta que esté en tu `PATH`.
+Si dudas, elige **x64**. Todos los archivos están en la [última versión](https://github.com/FranciscoFdez05/omerta/releases/latest).
+
+- **Instalador**: no necesita permisos de administrador. Crea el acceso en el menú Inicio y asocia los archivos `.omerta`; el icono del escritorio es opcional. Si ya tenías Omertà, la actualiza. Antes de desinstalar, desactiva en **Ajustes** la entrada del menú contextual, si la añadiste.
+- **Portable**: la aplicación de escritorio en un único `.exe`, sin instalación. Las claves se guardan en tu usuario de Windows, no junto al `.exe`.
+- **Terminal**: cambia el nombre del archivo a `omerta.exe` y cópialo a una carpeta que esté en tu `PATH`.
+- **Linux**: descomprime el archivo con `tar -xzf` y copia `omerta` (terminal) y `omerta-desktop` (escritorio) a una carpeta que esté en tu `PATH`.
+
+Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar una advertencia. Para comprobar una descarga, compara el resultado de `Get-FileHash archivo.exe` con el archivo [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/SHA256SUMS).
 
 ### Compilar desde el código
 
@@ -113,7 +119,7 @@ Todavía no hay versiones publicadas en Releases. El CI genera estos artefactos 
    npx tauri build
    ```
 
-   Los instaladores quedan en `target/release/bundle/`.
+   El ejecutable queda en `target/release/` y los instaladores, en `target/release/bundle/`.
 
 ## 📋 Guía de uso 🕹
 
@@ -122,7 +128,7 @@ Todavía no hay versiones publicadas en Releases. El CI genera estos artefactos 
 1. En **Cifrar y descifrar**, elige **Cifrar**, **Descifrar** o **Verificar**.
 2. Arrastra archivos o carpetas a la ventana, o usa **Añadir archivos** y **Añadir carpeta**. Si todos los que sueltas son `.omerta`, la aplicación pasa sola a **Descifrar**.
 3. Elige el modo: **Contraseña** o **Claves públicas**.
-4. Si vas a cifrar, elige el algoritmo y la compresión. La firma, el modo de carpeta, el borrado seguro y la carpeta de salida están en **Opciones avanzadas**.
+4. Si vas a cifrar, elige el formato (`.omerta`, ZIP o age), el algoritmo y la compresión. La firma, el modo de carpeta, el borrado seguro y la carpeta de salida están en **Opciones avanzadas**.
 5. Pulsa el botón **Cifrar**, **Descifrar** o **Verificar** del final. El trabajo aparece en la **Cola de trabajos** con su progreso, y se puede cancelar.
 
 | Pestaña | Qué puedes hacer |
@@ -134,6 +140,7 @@ Al abrir un archivo `.omerta` con doble clic, Omertà lo deja listo para descifr
 
 | Ajuste | Valor por defecto |
 |---|---|
+| Formato | Omertà (`.omerta`) |
 | Algoritmo | XChaCha20-Poly1305 |
 | Compresión | Sin comprimir |
 | Derivación de clave | Argon2id estándar (256 MiB) |
@@ -233,7 +240,7 @@ tar c carpeta | omerta encrypt - > carpeta.tar.omerta   # de la entrada a la sal
 | `--threads` | Archivos en paralelo (`0` = uno por CPU) | `0` |
 | `--force` | Sobrescribe las salidas que ya existan | No |
 
-`omerta help <comando>` muestra todas las opciones de cada comando.
+`omerta help <comando>` muestra todas las opciones de cada comando, y `omerta licenses`, las licencias de los componentes incluidos.
 
 **Códigos de salida**
 
@@ -263,7 +270,7 @@ Lee [SECURITY.md](SECURITY.md) para conocer el modelo de amenazas completo.
 
 | Problema | Solución |
 |---|---|
-| `omerta.exe` solo muestra la ayuda al abrirlo con doble clic | Es la herramienta de terminal: ejecútala desde PowerShell o cmd, o usa la aplicación de escritorio |
+| La herramienta de terminal solo muestra la ayuda al abrirlo con doble clic | Es la herramienta de terminal: ejecútala desde PowerShell o cmd, o usa la aplicación de escritorio |
 | La salida ya existe | Usa `--force` o activa **Sobrescribir si ya existe** |
 | La aplicación dice que no tienes ninguna clave privada | Genera un par o importa tu archivo `.omerta-key` en **Claves** |
 | No se puede descifrar aunque la contraseña es correcta | Comprueba que añades los mismos keyfiles y que no han cambiado ni un byte |
@@ -296,16 +303,13 @@ Si encuentras un problema de seguridad, **no abras un issue público**: sigue la
 
 ### Publicar una versión
 
-1. Cambia la versión en `Cargo.toml`, `crates/omerta-desktop/package.json` y `crates/omerta-desktop/src-tauri/tauri.conf.json`.
-2. Anota los cambios en [CHANGELOG.md](CHANGELOG.md).
-3. Sube una etiqueta `vX.Y.Z`. El CI pasa las pruebas y genera los binarios.
-4. Crea la release en GitHub y adjunta los binarios. Este paso es manual.
+Los pasos están en la [documentación](DOCUMENTACION.md#publicación). Al subir una etiqueta `vX.Y.Z`, el CI pasa las pruebas, genera todos los archivos y crea la release en borrador.
 
 ## 📜 Licencia
 
 Omertà se distribuye bajo la licencia MIT. Consulta [LICENSE](LICENSE).
 
-Las dependencias conservan sus propias licencias. Las principales, como RustCrypto y Tauri, usan MIT o Apache-2.0; dalek y el crate `zstd` usan BSD-3-Clause.
+Las dependencias conservan sus propias licencias. Las principales, como RustCrypto y Tauri, usan MIT o Apache-2.0; dalek y el crate `zstd` usan BSD-3-Clause. La lista completa está en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) y también dentro del programa: en **Ajustes > Licencias** y con `omerta licenses`.
 
 ---
 

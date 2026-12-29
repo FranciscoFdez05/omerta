@@ -380,3 +380,14 @@ fn formats_of_other_programs() {
     }
     run(&["--format", "rar", "a.txt"]).code(2);
 }
+
+#[test]
+fn licenses_include_own_and_third_party_texts() {
+    omerta()
+        .arg("licenses")
+        .assert()
+        .success()
+        .stdout(predicate::str::starts_with("MIT License"))
+        .stdout(predicate::str::contains("THIRD-PARTY NOTICES"))
+        .stdout(predicate::str::contains("curve25519-dalek"));
+}

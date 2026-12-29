@@ -91,6 +91,7 @@ export const api = {
   inspectFile: (path: string) => invoke<InspectInfo>("inspect_file", { path }),
   defaultThreads: () => invoke<number>("default_threads"),
   shredWarning: () => invoke<string>("shred_warning"),
+  licenses: () => invoke<string>("licenses"),
   listKeys: () => invoke<KeyEntry[]>("list_keys"),
   generateKey: (name: string, password: string, postQuantum: boolean) =>
     invoke<KeyEntry>("generate_key", { name, password, postQuantum }),

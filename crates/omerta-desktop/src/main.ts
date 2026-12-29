@@ -770,6 +770,17 @@ async function setupSettings(): Promise<void> {
     .then((version) => `Omertà ${version}`)
     .catch(() => "Omertà");
 
+  const licenses = byId<HTMLDialogElement>("licensesDialog");
+  byId("showLicenses").addEventListener("click", async () => {
+    try {
+      byId("licensesText").textContent = await api.licenses();
+      licenses.showModal();
+    } catch (error) {
+      showError(error);
+    }
+  });
+  byId("closeLicenses").addEventListener("click", () => licenses.close());
+
   const shredWarning = byId("shredWarning");
   shredWarning.textContent = await api.shredWarning().catch(() => "");
   byId<HTMLInputElement>("shred").addEventListener("change", (event) => {
