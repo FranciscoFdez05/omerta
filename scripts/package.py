@@ -4,10 +4,10 @@
 PLATFORM is win-x64, win-x86, win-arm64, linux-x64 or linux-arm64.
 """
 
+import re
 import shutil
 import sys
 import tarfile
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main():
     platform, build, output = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-    version = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8-sig"))["workspace"]["package"]["version"]
+    # No tomllib: Ubuntu 22.04 has Python 3.10.
+    version = re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text("utf-8-sig"), re.M)[1]
     output.mkdir(parents=True, exist_ok=True)
 
     if platform.startswith("win-"):
