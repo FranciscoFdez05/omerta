@@ -5,8 +5,8 @@ protects against, what it does not, and how to report problems. Please read
 it before trusting Omertà with anything important.
 
 > **Status:** Omertà has **not** had an independent security audit. It is
-> built only from audited, widely used primitives (RustCrypto, dalek, ml-kem)
-> and standard constructions, but the way they are combined has only been
+> built from widely used primitives (RustCrypto, dalek, ml-kem) and standard
+> constructions, but the way they are combined has only been
 > reviewed by its author.
 
 ## Reporting a vulnerability
@@ -29,7 +29,9 @@ Omertà is **not VeraCrypt** and does not try to be:
   type of key slots, signer public key). Anyone can tell that a file was made
   by Omertà and roughly how. There are no hidden volumes or decoy passwords.
 - **No metadata hiding.** File sizes are visible (ciphertext size is
-  plaintext size plus a small, predictable overhead). Encrypted file names
+  plaintext size plus a small, predictable overhead). With compression, the
+  size also reveals how compressible the content is; leave it off if an
+  attacker can influence part of the content you encrypt. Encrypted file names
   are the original names plus `.omerta`, unless you rename them. Inside a
   folder container, names and structure are encrypted; in per-file mode they
   are not.
@@ -84,6 +86,22 @@ computer while you use Omertà:
   you need to know who made it. Signatures are encrypt-then-sign: they prove
   who produced the ciphertext, not who wrote the plaintext.
 
+## age and ZIP outputs
+
+`--format age` and `--format zip` exist so that other programs can open the
+files. They only support a password, and the guarantees above change:
+
+- **age**: scrypt (N = 2^18) and authenticated ChaCha20-Poly1305 in chunks.
+  Tampering and truncation are detected.
+- **ZIP (WinZip AE-2, AES-256)** is weaker. The key comes from PBKDF2 with only
+  1000 iterations, so passwords can be guessed far faster than with Argon2id:
+  use a long random one. File names, sizes and dates are not encrypted. Each
+  file is authenticated on its own (80-bit HMAC-SHA1), but the list of files is
+  not: someone could remove, rename or empty files without being detected.
+  Omertà refuses non-empty entries that are not encrypted with AES.
+
+Neither can satisfy `--signer` or `--require-signature`.
+
 ## Secure deletion (`--shred`) and SSDs
 
 `--shred` overwrites the original file once with random data, flushes it,
@@ -107,7 +125,7 @@ Full details in [docs/FORMAT.md](docs/FORMAT.md).
 
 | Purpose | Construction |
 |---|---|
-| Payload | AES-256-GCM, XChaCha20-Poly1305 (default), AES-256-GCM-SIV, or a cascade of AES-256-GCM and XChaCha20-Poly1305 with independent keys |
+| Payload | AES-256-GCM, XChaCha20-Poly1305 (default), AES-256-GCM-SIV, ChaCha20-Poly1305, Serpent-256-EAX, a cascade of AES-256-GCM and XChaCha20-Poly1305, or a triple cascade that adds Serpent-256-EAX, always with independent keys |
 | Large files | STREAM (chunked AEAD with counter and last-chunk flag), constant memory |
 | Header integrity | SHA-256 of the raw header as associated data of every chunk |
 | Password | Argon2id (default) or scrypt, then HKDF-SHA256; optional keyfiles mixed in through HKDF |
@@ -118,7 +136,11 @@ Full details in [docs/FORMAT.md](docs/FORMAT.md).
 
 Implementation notes:
 
-- Only audited crates are used for primitives; no custom ciphers or modes.
+- No custom ciphers or modes. The RustCrypto `serpent` and `eax` crates, used
+  by Serpent-256-EAX and the triple cascade, are less widely reviewed than
+  the AES and ChaCha20 ones: prefer the default unless you specifically want
+  a non-AES block cipher. In the triple cascade they are only one of three
+  independent layers.
 - `#![forbid(unsafe_code)]` in all Omertà crates.
 - The header parser bounds-checks everything, caps KDF parameters to avoid
   denial-of-service files, and is fuzzed with `cargo-fuzz` (`fuzz/`).

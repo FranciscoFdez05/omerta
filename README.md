@@ -1,113 +1,158 @@
 <p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/idioma-Español-c9a04a?style=for-the-badge" alt="Español"></a>
-  <a href="README.en.md"><img src="https://img.shields.io/badge/lang-English-5a2236?style=for-the-badge" alt="English"></a>
+	<a href="README.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-238636?style=for-the-badge" alt="Español (idioma actual)" /></a>
+	<a href="README.en.md"><img src="https://img.shields.io/badge/English-30363D?style=for-the-badge" alt="Read in English" /></a>
 </p>
 
 <p align="center">
-  <img src="assets/logo.svg" alt="Logo de Omertà" width="140">
+	<img src="assets/logo.svg" alt="Logo de Omertà" width="140" />
 </p>
 
 <h1 align="center">Omertà</h1>
 
 <p align="center">
-  <a href="https://github.com/FranciscoFdez05/omerta/actions/workflows/ci.yml"><img src="https://github.com/FranciscoFdez05/omerta/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-green" alt="Licencia MIT"></a>
-  <img src="https://img.shields.io/badge/Rust-2024-orange?logo=rust" alt="Rust">
-  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri" alt="Tauri 2">
-  <img src="https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux-lightgrey" alt="Windows y Linux">
+	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-0.1.0-3DDC97" alt="Versión 0.1.0" /></a>
+	<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT" /></a>
 </p>
 
-Omertà cifra archivos y carpetas sueltos con cifrado autenticado moderno. Se inspira en VeraCrypt, pero en lugar de volúmenes montables trabaja directamente con archivos: los arrastras, eliges contraseña o destinatarios, y obtienes archivos `.omerta` que solo podrá abrir quien tenga la clave. Incluye una aplicación de escritorio para Windows y una herramienta de terminal que funciona en Windows y Linux.
+<p align="center">
+	<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 y 11" />
+	<img src="https://img.shields.io/badge/Linux-compatible-E95420" alt="Compatible con Linux" />
+	<img src="https://img.shields.io/badge/Rust-1.100-B7410E" alt="Rust 1.100" />
+	<img src="https://img.shields.io/badge/TypeScript-7.1-3178C6" alt="TypeScript 7.1" />
+	<img src="https://img.shields.io/badge/Node.js-22-5FA04E" alt="Node.js 22" />
+	<img src="https://img.shields.io/badge/Tauri-2-24C8DB" alt="Tauri 2" />
+</p>
+
+Omertà cifra archivos y carpetas sueltos con cifrado autenticado. Se inspira en VeraCrypt, pero no usa volúmenes: eliges los archivos, pones una contraseña o indicas los destinatarios, y obtienes archivos `.omerta` que solo puede abrir quien tenga la clave. Es para quien quiere guardar o enviar archivos cifrados, desde una aplicación de escritorio o desde la terminal, en Windows y Linux.
+
+> [!NOTE]
+> Omertà es un proyecto independiente. No es un producto oficial de VeraCrypt ni está respaldado por esa empresa.
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Captura de la aplicación de escritorio de Omertà" width="860">
+	<img src="assets/preview.png" alt="Ventana principal de Omertà" width="840" />
 </p>
 
 ## ✨ Características ✨
 
-- **Archivos y carpetas**, de uno en uno o por lotes, con paralelismo configurable.
-  - Carpetas en **modo contenedor** (tar + zstd opcional + cifrado en un único archivo) o en **modo por archivo** (conserva la estructura).
-- **Algoritmos a elegir**: XChaCha20-Poly1305 (por defecto), AES-256-GCM, AES-256-GCM-SIV y **cascada** AES-256-GCM + XChaCha20-Poly1305 con claves independientes derivadas con HKDF.
-- **Modo contraseña** con Argon2id (por defecto) o scrypt. Los parámetros se pueden configurar y se guardan en la cabecera. Admite **keyfiles** opcionales además de la contraseña.
-- **Modo de clave pública**: cada archivo tiene su propia clave aleatoria, envuelta para uno o varios destinatarios con X25519 + HKDF.
-  - **Híbrido post-cuántico** opcional con ML-KEM-768.
-  - **Firma** opcional con Ed25519. La clave privada se guarda cifrada con contraseña.
-- **Archivos enormes**: cifrado en streaming por bloques (construcción STREAM), memoria constante, barra de progreso y cancelación. Probado con archivos de más de 3 GiB.
-- **Nunca deja datos a medias**: escribe en un archivo temporal y solo lo renombra cuando todo se ha verificado. Detecta manipulaciones, truncados y bloques reordenados.
+- **Archivos y carpetas**, de uno en uno o por lotes, con varios archivos en paralelo.
+- **Dos modos para carpetas**: contenedor (toda la carpeta en un único archivo) o archivo por archivo (conserva la estructura).
+- **Siete algoritmos**: XChaCha20-Poly1305 (por defecto), AES-256-GCM, AES-256-GCM-SIV, ChaCha20-Poly1305, Serpent-256-EAX, cascada AES-256-GCM + XChaCha20-Poly1305 y triple cascada AES-256 + Serpent-256 + XChaCha20. Las cascadas usan claves independientes derivadas con HKDF.
+- **Compatible con otros programas**: con contraseña, también cifra y descifra en formato [age](https://age-encryption.org) (ChaCha20-Poly1305) y ZIP con AES-256 (7-Zip, WinRAR y otros).
+- **Compresión zstd** opcional antes de cifrar, para archivos y carpetas.
+- **Modo contraseña** con Argon2id (por defecto) o scrypt, de parámetros configurables. Admite keyfiles además de la contraseña.
+- **Modo de clave pública** para uno o varios destinatarios: cada archivo tiene su propia clave aleatoria, envuelta con X25519 + HKDF. Las claves pueden ser híbridas post-cuánticas con ML-KEM-768.
+- **Firma** opcional con Ed25519. La clave privada se guarda cifrada con contraseña.
+- **Archivos muy grandes**: cifra por bloques (construcción STREAM) con memoria constante, progreso y cancelación. Hay una prueba automática con un archivo de más de 3 GiB.
+- **Sin resultados a medias**: escribe en un archivo temporal y lo renombra solo cuando todo se ha verificado. Detecta manipulaciones, truncados y bloques reordenados.
+- **Inspección y verificación**: `inspect` muestra la cabecera sin descifrar y `verify` comprueba la integridad, incluso sin clave si el archivo está firmado.
+- **Borrado seguro** opcional del original, con aviso porque no es fiable en SSD.
+- **Contraseñas fuera de los argumentos**: la terminal las pide sin mostrarlas, o las lee de la entrada estándar o de una variable de entorno. Las claves y contraseñas se borran de la memoria con `zeroize` al dejar de usarse.
+- **Aplicación de escritorio** en español e inglés, con tema claro y oscuro, arrastrar y soltar, cola de trabajos, gestor de claves, asociación de los archivos `.omerta` y, en Windows, entrada en el menú contextual del Explorador.
 - **Formato propio, versionado y documentado** en [docs/FORMAT.md](docs/FORMAT.md).
-- **Herramientas extra**:
-  - `inspect` muestra la cabecera sin descifrar.
-  - `verify` comprueba la integridad, incluso sin clave si el archivo está firmado.
-  - `--shred` hace un borrado seguro del original (con aviso: en SSD no es fiable).
-- **Higiene de secretos**: todos los secretos se borran de memoria con `zeroize`. Las contraseñas nunca se aceptan como argumento: se piden sin eco o se leen de stdin o de una variable de entorno.
-- **Aplicación de escritorio**:
-  - arrastrar y soltar, cola de trabajos con progreso y gestor de claves;
-  - tema claro y oscuro, interfaz en español e inglés;
-  - entrada "Cifrar con Omertà" en el menú contextual del Explorador y asociación de la extensión `.omerta`.
-
-> Omertà **no es VeraCrypt**: no crea volúmenes ni ofrece negación plausible. Lee [SECURITY.md](SECURITY.md) para conocer el modelo de amenazas.
 
 ## 🖥 Requisitos
 
-**Para usar los binarios**
+**Para usarlo**
 
 | | Windows | Linux |
 |---|---|---|
-| CLI (`omerta`) | Windows 10 u 11 de 64 bits | x86_64, distribución reciente (se compila en `ubuntu-latest`; en sistemas antiguos, compílalo desde el código) |
-| Escritorio | Windows 10 u 11 con WebView2 (ya incluido en Windows 11) | WebKitGTK 4.1 (paquete `.deb` o AppImage) |
+| Terminal (`omerta`) | Windows 10 u 11 de 64 bits | x86_64, distribución reciente |
+| Escritorio | Windows 10 u 11 de 64 bits con WebView2 (incluido en Windows 11) | x86_64 con WebKitGTK 4.1 |
 
-**Para compilar desde el código**
+En un Linux antiguo, compila la herramienta de terminal desde el código: el binario del CI se genera en `ubuntu-latest`.
 
-- [Rust](https://rustup.rs) estable (edición 2024).
-- En Windows: Visual Studio Build Tools con el componente "Desarrollo para el escritorio con C++".
-- Para la aplicación de escritorio: [Node.js](https://nodejs.org) 20 o superior.
-  - En Linux, además: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev` y `patchelf`.
+**Para compilarlo**
+
+| Qué | Versión |
+|---|---|
+| [Rust](https://rustup.rs) | Estable, 1.94 o posterior (1.89 si solo compilas la herramienta de terminal) |
+| Windows | Visual Studio Build Tools con "Desarrollo para el escritorio con C++" |
+| [Node.js](https://nodejs.org), solo para el escritorio | 20.19 o posterior de la rama 20, o 22.12 o posterior |
+| Linux, solo para el escritorio | `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev` y `patchelf` |
 
 ## 📦 Guía de instalación ⚙
 
-### Binarios precompilados
+### Descargar los binarios del CI
 
-Cada ejecución de CI publica estos artefactos en la pestaña [Actions](https://github.com/FranciscoFdez05/omerta/actions):
+Todavía no hay versiones publicadas en Releases. El CI genera estos artefactos en cada ejecución, y se descargan desde la pestaña [Actions](https://github.com/FranciscoFdez05/omerta/actions) con una cuenta de GitHub:
 
 | Artefacto | Contenido |
 |---|---|
-| `omerta-windows-x64` | `omerta.exe` portable, sin instalación |
-| `omerta-linux-x64` | binario `omerta` para Linux |
-| `omerta-desktop-windows-installer` | instalador de la app de escritorio (NSIS) |
-| `omerta-desktop-linux` | paquete `.deb` y AppImage |
+| `omerta-desktop-windows-installer` | Instalador de la aplicación de escritorio para Windows |
+| `omerta-desktop-linux` | Aplicación de escritorio para Linux: paquete `.deb` y AppImage |
+| `omerta-windows-x64` | `omerta.exe` portable para la terminal, sin instalación |
+| `omerta-linux-x64` | `omerta` para la terminal de Linux |
 
-Para tener la CLI disponible en cualquier terminal, copia `omerta.exe` u `omerta` a una carpeta que esté en tu `PATH`.
+1. Abre la última ejecución correcta y descarga el artefacto de tu sistema.
+2. Descomprime el archivo.
+3. Para el escritorio, abre el instalador, el `.deb` o el AppImage. El instalador de Windows no necesita permisos de administrador.
+4. Para la terminal, copia `omerta.exe` u `omerta` a una carpeta que esté en tu `PATH`.
 
 ### Compilar desde el código
 
-```bash
-git clone https://github.com/FranciscoFdez05/omerta.git
-cd omerta
+1. Descarga el código:
 
-# CLI
-cargo build -p omerta-cli --release
-# binario en target/release/omerta(.exe)
+   ```bash
+   git clone https://github.com/FranciscoFdez05/omerta.git
+   cd omerta
+   ```
 
-# Tests
-cargo test
+2. Para la herramienta de terminal:
 
-# Aplicación de escritorio
-cd crates/omerta-desktop
-npm install
-npx tauri build      # instalador en target/release/bundle/
-npx tauri dev        # modo desarrollo
-```
+   ```bash
+   cargo build -p omerta-cli --release
+   ```
+
+   El resultado queda en `target/release/omerta` (`omerta.exe` en Windows).
+
+3. Para la aplicación de escritorio:
+
+   ```bash
+   cd crates/omerta-desktop
+   npm ci
+   npx tauri build
+   ```
+
+   Los instaladores quedan en `target/release/bundle/`.
 
 ## 📋 Guía de uso 🕹
+
+### Aplicación de escritorio
+
+1. En **Cifrar y descifrar**, elige **Cifrar**, **Descifrar** o **Verificar**.
+2. Arrastra archivos o carpetas a la ventana, o usa **Añadir archivos** y **Añadir carpeta**. Si todos los que sueltas son `.omerta`, la aplicación pasa sola a **Descifrar**.
+3. Elige el modo: **Contraseña** o **Claves públicas**.
+4. Si vas a cifrar, elige el algoritmo y la compresión. La firma, el modo de carpeta, el borrado seguro y la carpeta de salida están en **Opciones avanzadas**.
+5. Pulsa el botón **Cifrar**, **Descifrar** o **Verificar** del final. El trabajo aparece en la **Cola de trabajos** con su progreso, y se puede cancelar.
+
+| Pestaña | Qué puedes hacer |
+|---|---|
+| **Claves** | Generar pares de claves, importar claves públicas de otras personas o tus propias claves privadas, exportar tu clave pública y eliminar claves |
+| **Ajustes** | Cambiar el idioma y el tema y, en Windows, añadir "Cifrar con Omertà" al menú contextual del Explorador |
+
+Al abrir un archivo `.omerta` con doble clic, Omertà lo deja listo para descifrar.
+
+| Ajuste | Valor por defecto |
+|---|---|
+| Algoritmo | XChaCha20-Poly1305 |
+| Compresión | Sin comprimir |
+| Derivación de clave | Argon2id estándar (256 MiB) |
+| Firmar con | No firmar |
+| Carpetas | Un único archivo (contenedor) |
+| Borrado seguro del original | Desactivado |
+| Carpeta de salida | Junto al original |
+| Sobrescribir si ya existe | Desactivado |
+| Archivos en paralelo | 0 (automático) |
+| Idioma | El del sistema: español si está en español; si no, inglés |
+| Tema | El del sistema |
 
 ### Terminal
 
 ```bash
-# Cifrar un archivo con contraseña (te la pedirá sin mostrarla)
+# Cifrar un archivo con contraseña (la pide sin mostrarla) -> informe.pdf.omerta
 omerta encrypt informe.pdf
-# -> informe.pdf.omerta
 
-# Descifrar
+# Descifrarlo
 omerta decrypt informe.pdf.omerta
 
 # Una carpeta en un único archivo comprimido, con AES-256-GCM
@@ -116,106 +161,151 @@ omerta encrypt --compress --algo aes-256-gcm Fotos/
 # Cada archivo de la carpeta por separado, 4 en paralelo, en otra carpeta
 omerta encrypt --recursive --threads 4 --output Cifrados/ Proyectos/
 
-# Contraseña + keyfiles y Argon2id con parámetros propios
+# Contraseña, keyfile y Argon2id con parámetros propios
 omerta encrypt --keyfile llave.bin --kdf "argon2id:m=1048576,t=4,p=4" secreto.txt
 
-# Borrar el original de forma segura tras cifrar (no es fiable en SSD)
+# Borrar el original de forma segura después de cifrar (no es fiable en SSD)
 omerta encrypt --shred diario.txt
 ```
+
+**Archivos para otros programas**
+
+Los `.omerta` solo los abre Omertà. Si la otra persona no lo tiene, elige otro formato:
+
+```bash
+omerta encrypt --format zip Fotos/          # Fotos.zip, para 7-Zip, WinRAR...
+omerta encrypt --format age informe.pdf     # informe.pdf.age, para age, rage...
+omerta decrypt Fotos.zip informe.pdf.age    # también los creados con esos programas
+```
+
+| Formato | Algoritmo | Carpetas | Limitaciones |
+|---|---|---|---|
+| `omerta` | Los siete | Sí | Solo lo abre Omertà |
+| `zip` | AES-256 | Sí | Los nombres quedan a la vista y protege peor las contraseñas débiles: usa una larga |
+| `age` | ChaCha20-Poly1305 | Solo archivo por archivo (`--recursive`) | Sin compresión |
+
+`zip` y `age` solo admiten contraseña: no tienen keyfiles, claves públicas de Omertà ni firma. Los demás algoritmos no tienen un formato común con otros programas. El Explorador de Windows no abre ZIP con AES: hace falta 7-Zip o similar.
 
 **Claves públicas y firma**
 
 ```bash
-# Generar un par de claves (con híbrido post-cuántico)
-omerta keygen --output ana --pq
+# Generar un par de claves híbrido post-cuántico
 # -> ana.omerta-key (privada, cifrada con contraseña) y ana.omerta-pub (pública)
+omerta keygen --output ana --pq
 
-# Cifrar para varios destinatarios y firmarlo
+# Cifrar para varios destinatarios y firmar
 omerta encrypt --recipient ana.omerta-pub --recipient luis.omerta-pub --sign yo.omerta-key contrato.pdf
 
-# Descifrar con tu clave privada, exigiendo la firma de quien lo envía
+# Descifrar con tu clave privada y exigir la firma de quien lo envía
 omerta decrypt --identity ana.omerta-key --signer yo.omerta-pub contrato.pdf.omerta
 ```
 
 **Inspeccionar y verificar**
 
 ```bash
-omerta inspect contrato.pdf.omerta           # cabecera, sin descifrar
-omerta verify contrato.pdf.omerta            # integridad completa (pide la clave)
-omerta verify --no-key contrato.pdf.omerta   # solo la firma, sin clave
+omerta inspect contrato.pdf.omerta                             # cabecera, sin descifrar
+omerta verify --identity ana.omerta-key contrato.pdf.omerta    # integridad completa
+omerta verify --no-key contrato.pdf.omerta                     # solo la firma, sin clave
 ```
 
-**Contraseñas en scripts.** Las contraseñas nunca van como argumento:
+**Contraseñas en scripts**
 
 ```bash
 echo "$PASS" | omerta encrypt --password-stdin datos.csv
 omerta decrypt --password-env MI_PASS datos.csv.omerta
-tar c carpeta | omerta encrypt - > carpeta.tar.omerta   # stdin -> stdout
+tar c carpeta | omerta encrypt - > carpeta.tar.omerta   # de la entrada a la salida estándar
 ```
 
-| Opción | Descripción |
-|---|---|
-| `--algo` | `xchacha20-poly1305` (por defecto), `aes-256-gcm`, `aes-256-gcm-siv`, `cascade` |
-| `--mode sym\|asym` | contraseña o claves públicas (se deduce de `--recipient`/`--identity`) |
-| `--recipient` | clave pública del destinatario; se puede repetir |
-| `--keyfile` | keyfile además de la contraseña; se puede repetir |
-| `--kdf` | `argon2id` o `scrypt`, con parámetros opcionales |
-| `--output` | archivo o carpeta de salida |
-| `--recursive` | carpetas archivo por archivo en lugar de contenedor |
-| `--compress` | comprime los contenedores con zstd |
-| `--shred` | borrado seguro del original |
-| `--threads` | archivos en paralelo (0 = uno por CPU) |
-| `--force` | sobrescribe salidas existentes |
+| Opción de `encrypt` | Descripción | Por defecto |
+|---|---|---|
+| `--algo` | `xchacha20-poly1305`, `aes-256-gcm`, `aes-256-gcm-siv`, `chacha20-poly1305`, `serpent-256-eax`, `cascade` o `triple-cascade` | `xchacha20-poly1305` |
+| `--format` | `omerta`, `age` o `zip` | `omerta` |
+| `--mode sym\|asym` | Contraseña o claves públicas | Según `--recipient` |
+| `--recipient` | Clave pública del destinatario; se puede repetir | |
+| `--keyfile` | Keyfile además de la contraseña; se puede repetir | |
+| `--kdf` | `argon2id` o `scrypt`, con parámetros opcionales | `argon2id` |
+| `--output` | Archivo o carpeta de salida | Junto al original |
+| `--recursive` | Cifra las carpetas archivo por archivo | Contenedor |
+| `--compress` | Comprime con zstd antes de cifrar | No |
+| `--compress-level` | Nivel de zstd, de 1 (rápido) a 22 (más pequeño); necesita `--compress` | `3` |
+| `--sign` | Firma con esta clave privada | No |
+| `--shred` | Borrado seguro del original | No |
+| `--threads` | Archivos en paralelo (`0` = uno por CPU) | `0` |
+| `--force` | Sobrescribe las salidas que ya existan | No |
 
-**Códigos de salida**:
+`omerta help <comando>` muestra todas las opciones de cada comando.
+
+**Códigos de salida**
 
 | Código | Significado |
 |---|---|
-| `0` | correcto |
-| `1` | error genérico |
-| `2` | uso incorrecto |
-| `3` | clave incorrecta o datos manipulados |
-| `4` | error de E/S |
-| `5` | formato no válido |
-| `6` | la salida ya existe |
-| `7` | algunos elementos del lote fallaron |
-| `130` | cancelado |
+| `0` | Correcto |
+| `1` | Error genérico |
+| `2` | Uso incorrecto |
+| `3` | Clave incorrecta, firma no válida o datos manipulados |
+| `4` | Error de entrada o salida |
+| `5` | Formato no válido |
+| `6` | La salida ya existe |
+| `7` | Fallaron algunos elementos del lote |
+| `130` | Cancelado |
 
-### Aplicación de escritorio
+### Limitaciones
 
-1. Arrastra archivos o carpetas a la ventana, o usa "Añadir archivos" / "Añadir carpeta".
-2. Elige **Cifrar**, **Descifrar** o **Verificar**, y el modo: **Contraseña** o **Claves públicas**.
-3. Ajusta el algoritmo y las opciones avanzadas: firma, modo de carpeta, compresión, borrado seguro y carpeta de salida.
-4. Pulsa **Iniciar**. Cada trabajo aparece en la cola con su progreso y se puede cancelar.
-5. En **Claves** puedes generar pares de claves, importar las claves públicas de otras personas y exportar la tuya.
-6. En **Ajustes** eliges el idioma y el tema, y activas la entrada "Cifrar con Omertà" del menú contextual del Explorador.
+- No es VeraCrypt: no crea volúmenes ni ofrece negación plausible.
+- Si pierdes la contraseña, el keyfile o la clave privada, los datos no se pueden recuperar.
+- El nombre y el tamaño de los archivos cifrados quedan a la vista. Con compresión, el tamaño también revela cuánto se comprime el contenido.
+- El borrado seguro no es fiable en SSD, memorias flash ni carpetas sincronizadas.
+- No ha pasado una auditoría de seguridad independiente.
 
-Al hacer doble clic en un archivo `.omerta` se abre Omertà listo para descifrarlo.
+Lee [SECURITY.md](SECURITY.md) para conocer el modelo de amenazas completo.
+
+### Problemas frecuentes
+
+| Problema | Solución |
+|---|---|
+| `omerta.exe` solo muestra la ayuda al abrirlo con doble clic | Es la herramienta de terminal: ejecútala desde PowerShell o cmd, o usa la aplicación de escritorio |
+| La salida ya existe | Usa `--force` o activa **Sobrescribir si ya existe** |
+| La aplicación dice que no tienes ninguna clave privada | Genera un par o importa tu archivo `.omerta-key` en **Claves** |
+| No se puede descifrar aunque la contraseña es correcta | Comprueba que añades los mismos keyfiles y que no han cambiado ni un byte |
+
+### Documentación
+
+- [Documentación completa](DOCUMENTACION.md)
+- [Historial de cambios](CHANGELOG.md)
 
 ## 🤝 Contribuciones 🤝
 
-¡Las contribuciones son bienvenidas!
-
 1. Haz un fork y crea una rama: `git checkout -b mi-mejora`.
-2. Antes de enviar, comprueba que todo pasa:
+2. Comprueba que todo pasa:
+
    ```bash
    cargo fmt --all
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test
    ```
-3. Abre un pull request explicando el cambio.
+
+3. Abre un pull request y explica el cambio.
 
 Normas del código:
 
 - Variables, parámetros y campos en camelCase.
-- Sin emojis en el código, los logs ni la salida de la CLI.
-- Toda la criptografía vive en `omerta-core` y solo usa crates auditados.
+- Sin emojis en el código, los registros ni la salida de la terminal.
+- Toda la criptografía está en `omerta-core` y usa crates existentes (RustCrypto, dalek), sin cifradores propios.
 
 Si encuentras un problema de seguridad, **no abras un issue público**: sigue las instrucciones de [SECURITY.md](SECURITY.md).
 
+### Publicar una versión
+
+1. Cambia la versión en `Cargo.toml`, `crates/omerta-desktop/package.json` y `crates/omerta-desktop/src-tauri/tauri.conf.json`.
+2. Anota los cambios en [CHANGELOG.md](CHANGELOG.md).
+3. Sube una etiqueta `vX.Y.Z`. El CI pasa las pruebas y genera los binarios.
+4. Crea la release en GitHub y adjunta los binarios. Este paso es manual.
+
 ## 📜 Licencia
 
-Distribuido bajo la licencia MIT. Consulta [LICENSE](LICENSE).
+Omertà se distribuye bajo la licencia MIT. Consulta [LICENSE](LICENSE).
+
+Las dependencias conservan sus propias licencias. Las principales, como RustCrypto y Tauri, usan MIT o Apache-2.0; dalek y el crate `zstd` usan BSD-3-Clause.
 
 ---
 

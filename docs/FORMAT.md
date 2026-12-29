@@ -3,7 +3,7 @@
 This document specifies the `.omerta` format implemented by `omerta-core`
 (`crates/omerta-core/src/format.rs`, `seal.rs`, `stream.rs`). All integers are
 little-endian unless stated otherwise. Every construction below is a standard
-one, built from audited primitives: nothing here is a custom cipher or mode.
+one, built from existing primitives: nothing here is a custom cipher or mode.
 
 ## 1. Overview
 
@@ -44,9 +44,9 @@ Readers must reject other magic values, other versions and out-of-range lengths.
 
 | Size      | Field          | Notes                                                          |
 |----------:|----------------|----------------------------------------------------------------|
-| 1         | algorithm      | `1` AES-256-GCM, `2` XChaCha20-Poly1305, `3` AES-256-GCM-SIV, `4` cascade |
+| 1         | algorithm      | `1` AES-256-GCM, `2` XChaCha20-Poly1305, `3` AES-256-GCM-SIV, `4` cascade, `5` ChaCha20-Poly1305, `6` Serpent-256-EAX, `7` triple cascade |
 | 1         | payloadKind    | `1` single file, `2` folder container (tar)                    |
-| 1         | compression    | `0` none, `1` zstd. Must be `0` when payloadKind is `1`        |
+| 1         | compression    | `0` none, `1` zstd (applied before encryption)                 |
 | 1         | flags          | bit 0: signed. Other bits must be zero                          |
 | 1         | chunkSizeLog2  | 12..=24 (4 KiB .. 16 MiB). Default 20 (1 MiB)                  |
 | 19        | noncePrefix    | random                                                          |
@@ -126,9 +126,15 @@ encrypted together, and nothing else.
 payloadKey = HKDF(salt = noncePrefix, ikm = fileKey, info = "omerta/v1/payload/<name>")
 ```
 
-with `<name>` one of `aes-256-gcm`, `xchacha20-poly1305`, `aes-256-gcm-siv`.
+with `<name>` one of `aes-256-gcm`, `xchacha20-poly1305`, `aes-256-gcm-siv`,
+`chacha20-poly1305`, `serpent-256-eax`.
 The cascade derives two independent keys with
 `omerta/v1/payload/cascade/aes-256-gcm` and `omerta/v1/payload/cascade/xchacha20-poly1305`.
+The triple cascade derives three, with `omerta/v1/payload/triple-cascade/` followed by
+`aes-256-gcm`, `serpent-256-eax` and `xchacha20-poly1305`.
+
+Serpent-256-EAX is Serpent with a 256-bit key in EAX mode (Bellare, Rogaway,
+Wagner, 2004) with a 128-bit nonce and a 128-bit tag.
 
 ### 5.2 STREAM
 
@@ -140,7 +146,8 @@ like `aead-stream`'s `StreamBE32`:
 nonce(i, last) = prefix || uint32_be(i) || uint8(last ? 1 : 0)
 ```
 
-- 96-bit nonce algorithms (AES-256-GCM, AES-256-GCM-SIV): `prefix = noncePrefix[0..7]`.
+- 96-bit nonce algorithms (AES-256-GCM, AES-256-GCM-SIV, ChaCha20-Poly1305): `prefix = noncePrefix[0..7]`.
+- Serpent-256-EAX (128-bit nonce): `prefix = noncePrefix[0..11]`.
 - XChaCha20-Poly1305 (192-bit nonce): `prefix = noncePrefix[0..19]`.
 
 ```
@@ -157,6 +164,10 @@ the final one. The counter must not wrap.
 Cascade: `chunk_i = XChaCha20-Poly1305(k2, nonce192, AES-256-GCM(k1, nonce96, plaintext_i, aad), aad)`,
 so each chunk carries 32 bytes of tags.
 
+Triple cascade: AES-256-GCM, then Serpent-256-EAX, then XChaCha20-Poly1305, each over
+the output of the previous one, with the same `aad` and its own key and nonce size.
+Each chunk carries 48 bytes of tags.
+
 A reader detects the final chunk by looking ahead: a chunk is final when the
 stream ends (minus the 64-byte signature if signed) right after it. Because
 the flag is authenticated, truncation, extension, reordering, duplication and
@@ -164,7 +175,8 @@ chunk swapping are all detected.
 
 ### 5.3 Payload kinds
 
-- **File**: the raw file bytes.
+- **File**: the raw file bytes, optionally compressed as one zstd frame.
+  Version 0.1.0 of Omertà rejects compressed files with a header error.
 - **Folder container**: a POSIX/GNU tar stream with paths relative to the
   folder root (`/` separators, GNU long names for long paths), regular files
   and directories only, optionally compressed as one zstd frame. Readers must
