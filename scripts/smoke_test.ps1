@@ -9,7 +9,9 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('omerta-smoke-' + [guid]::NewGuid(
 New-Item -ItemType Directory $work | Out-Null
 
 function Get-Installation {
-    Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+    $list = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+    if (-not (Test-Path $list)) { return } # New user profile.
+    Get-ItemProperty "$list\*" |
         Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Omert*' }
 }
 
@@ -32,9 +34,9 @@ function Test-Window([string]$exe, [string]$name) {
     }
 }
 
-# The installer remembers the last folder here, even after uninstalling.
-$memory = "HKCU:\Software\FranciscoFdez05\Omert$([char]0xE0)"
-$hadMemory = Test-Path $memory
+# Left by the uninstaller: the last folder and the extension of the files.
+$leftovers = @("HKCU:\Software\FranciscoFdez05\Omert$([char]0xE0)", 'HKCU:\Software\Classes\.omerta') |
+    Where-Object { -not (Test-Path $_) }
 
 try {
     $setup = Get-Item "$Folder\Omerta-*-setup.exe"
@@ -85,6 +87,6 @@ try {
     Assert-That (-not (Get-ChildItem $shortcuts -Recurse -Filter 'Omert*.lnk')) 'Uninstaller removes the shortcut'
     Write-Host 'Package OK'
 } finally {
-    if (-not $hadMemory -and -not (Get-Installation)) { Remove-Item $memory -Recurse -ErrorAction SilentlyContinue }
+    if (-not (Get-Installation)) { $leftovers | Remove-Item -Recurse -ErrorAction SilentlyContinue }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
