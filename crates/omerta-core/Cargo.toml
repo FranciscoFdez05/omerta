@@ -11,6 +11,8 @@ repository.workspace = true
 aes-gcm = { version = "0.11.1", features = ["zeroize"] }
 aes-gcm-siv = "0.12.1"
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
+eax = "0.6.1"
+serpent = { version = "0.6.0", features = ["zeroize"] }
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 scrypt = { version = "0.12.0", default-features = false }
 hkdf = "0.13.0"
@@ -23,12 +25,15 @@ getrandom = "0.4.4"
 subtle = "2.6.1"
 base64 = "0.23.1"
 thiserror = "2.0.21"
+age = { version = "0.13.0", default-features = false, features = ["armor"] }
+zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "deflate-flate2-zlib-rs"] }
 tar = { version = "0.4.47", default-features = false }
 zstd = "0.14.5"
 rayon = "1.12.0"
 
 [dev-dependencies]
 tempfile = "3"
+zip = { version = "9.10.1", default-features = false, features = ["aes-crypto"] }
 zeroize = "1.9.2"
 sha2 = "0.11.3"
 

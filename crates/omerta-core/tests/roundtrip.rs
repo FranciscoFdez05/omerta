@@ -10,9 +10,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use common::*;
 use omerta_core::seal::EncryptKey;
 use omerta_core::{
-    Algorithm, CancelToken, DecryptKey, DecryptRequest, Decryptor, EncryptOptions, EncryptRequest,
-    Encryptor, Error, FolderMode, JobFlags, KdfParams, NoProgress, PayloadKind, ProgressSink, Slot,
-    inspect_path, plan_decrypt, plan_encrypt, run_batch, verify_path,
+    Algorithm, CancelToken, Compression, DecryptKey, DecryptRequest, Decryptor, EncryptOptions,
+    EncryptRequest, Encryptor, Error, FileFormat, FolderMode, JobFlags, KdfParams, NoProgress,
+    PayloadKind, ProgressSink, Slot, inspect_path, plan_decrypt, plan_encrypt, run_batch,
+    verify_path,
 };
 use zeroize::Zeroizing;
 
@@ -73,6 +74,73 @@ fn roundtrip_password_every_algorithm_and_size() {
             );
         }
     }
+}
+
+#[test]
+fn compressed_files_roundtrip_every_algorithm_and_size() {
+    for algorithm in Algorithm::ALL {
+        let mut options = password_options(algorithm);
+        options.compress = true;
+        for (index, size) in SIZES.iter().enumerate() {
+            roundtrip_file(&options, password_key(PASSWORD), *size, index as u64);
+        }
+    }
+}
+
+#[test]
+fn compressed_file_shrinks_and_detects_damage() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = dir.path().join("log.txt");
+    let data = b"the same line again and again\n".repeat(20_000);
+    fs::write(&plain, &data).unwrap();
+    let mut options = password_options(Algorithm::XChaCha20Poly1305);
+    options.compress = true;
+    options.chunkSizeLog2 = 12;
+    for level in [1, 3, 19] {
+        options.compressionLevel = level;
+        let sealed = dir.path().join(format!("log-{level}.omerta"));
+        encrypt_one(&options, &plain, &sealed).unwrap();
+        let (header, size) = inspect_path(&sealed).unwrap();
+        assert_eq!(header.payloadKind, PayloadKind::File);
+        assert_eq!(header.compression, Compression::Zstd);
+        assert!(size < data.len() as u64 / 10);
+    }
+
+    let sealed = dir.path().join("log-3.omerta");
+    let intact = fs::read(&sealed).unwrap();
+    let out = dir.path().join("out");
+    let mut flipped = intact.clone();
+    *flipped.last_mut().unwrap() ^= 1;
+    let truncated = intact[..intact.len() - 1].to_vec();
+    let mut extended = intact;
+    extended.push(0);
+    for bad in [flipped, truncated, extended] {
+        fs::write(&sealed, bad).unwrap();
+        assert!(matches!(
+            decrypt_one(password_key(PASSWORD), &sealed, &out),
+            Err(Error::AuthenticationFailed)
+        ));
+        assert!(!out.exists());
+    }
+    assert!(!has_temp_leftovers(dir.path()));
+}
+
+#[test]
+fn compressed_streams_roundtrip() {
+    let mut options = password_options(Algorithm::TripleCascade);
+    options.compress = true;
+    let data = pseudo_random(3 * CHUNK + 17, 5);
+    let mut sealed = Vec::new();
+    Encryptor::new(&options)
+        .unwrap()
+        .encrypt_stream(&data[..], &mut sealed)
+        .unwrap();
+    let mut restored = Vec::new();
+    Decryptor::new(password_key(PASSWORD))
+        .unwrap()
+        .decrypt_stream(&sealed[..], &mut restored)
+        .unwrap();
+    assert_eq!(restored, data);
 }
 
 #[test]
@@ -368,6 +436,7 @@ fn per_file_mode_keeps_structure() {
         std::slice::from_ref(&source),
         Some(&encryptedRoot),
         FolderMode::PerFile,
+        FileFormat::Omerta,
     )
     .unwrap();
     assert_eq!(requests.len(), 4);
@@ -551,7 +620,13 @@ fn shred_removes_original_after_success() {
         force: false,
         shred: true,
     };
-    let request = plan_encrypt(std::slice::from_ref(&plain), None, FolderMode::Container).unwrap();
+    let request = plan_encrypt(
+        std::slice::from_ref(&plain),
+        None,
+        FolderMode::Container,
+        FileFormat::Omerta,
+    )
+    .unwrap();
     encryptor
         .encrypt(&request[0], flags, &NoProgress, &CancelToken::new())
         .unwrap();

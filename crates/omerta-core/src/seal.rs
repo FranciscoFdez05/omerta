@@ -21,6 +21,7 @@ use x25519_dalek::{PublicKey as X25519Public, StaticSecret};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, NONCE_PREFIX_LEN};
+use crate::compat::FileFormat;
 use crate::error::{Error, Result};
 use crate::format::{
     Compression, DEFAULT_CHUNK_LOG2, Header, MAX_CHUNK_LOG2, MAX_SLOTS, MIN_CHUNK_LOG2,
@@ -46,10 +47,13 @@ pub enum EncryptKey {
 
 #[derive(Clone)]
 pub struct EncryptOptions {
+    /// File format to write. The formats of other programs only support a
+    /// password; the algorithm, KDF and chunk size are fixed by the format.
+    pub format: FileFormat,
     pub algorithm: Algorithm,
     pub key: EncryptKey,
     pub chunkSizeLog2: u8,
-    /// Compress folder containers with zstd. Ignored for single files.
+    /// Compress files and folder containers with zstd before encrypting.
     pub compress: bool,
     pub compressionLevel: i32,
     /// Sign the output with this key pair's Ed25519 key.
@@ -61,6 +65,7 @@ pub struct EncryptOptions {
 impl EncryptOptions {
     pub fn new(key: EncryptKey) -> Self {
         Self {
+            format: FileFormat::default(),
             algorithm: Algorithm::default(),
             key,
             chunkSizeLog2: DEFAULT_CHUNK_LOG2,
@@ -172,6 +177,14 @@ impl Sealer {
             kind,
             signer: options.signer.clone(),
         })
+    }
+
+    pub fn compression(&self) -> Compression {
+        if self.compress {
+            Compression::Zstd
+        } else {
+            Compression::None
+        }
     }
 
     pub fn prepare(&self, payloadKind: PayloadKind, compression: Compression) -> Result<Prepared> {

@@ -17,9 +17,9 @@ use clap::Parser;
 use omerta_core::fsops::{Decryptor, Encryptor};
 use omerta_core::seal::EncryptKey;
 use omerta_core::{
-    Algorithm, CancelToken, DecryptKey, EncryptOptions, Error, FolderMode, Header, JobFlags,
-    KdfParams, OutputInfo, PublicKeyBundle, SecretKeyBundle, inspect_path, plan_decrypt,
-    plan_encrypt, run_batch, shred, verify_path,
+    Algorithm, CancelToken, CompatInfo, DecryptKey, EncryptOptions, Error, FileFormat, FolderMode,
+    Header, JobFlags, KdfParams, OutputInfo, PayloadKind, PublicKeyBundle, SecretKeyBundle,
+    inspect_compat, inspect_path, plan_decrypt, plan_encrypt, run_batch, shred, verify_path,
 };
 
 use args::{Cli, Command, DecryptArgs, EncryptArgs, InspectArgs, KeygenArgs, ModeArg, VerifyArgs};
@@ -250,8 +250,20 @@ fn report(
 // ---------------------------------------------------------------- encrypt
 
 fn cmd_encrypt(args: &EncryptArgs, quiet: bool, cancel: &CancelToken) -> CliResult {
-    let algorithm = parse_algorithm(&args.algo)?;
-    let kdf = parse_kdf(&args.kdf)?;
+    let format: FileFormat = args
+        .format
+        .parse()
+        .map_err(|e: Error| CliError::usage(e.to_string()))?;
+    if format != FileFormat::Omerta && (args.algo.is_some() || args.kdf.is_some()) {
+        return Err(CliError::usage(format!(
+            "--algo and --kdf cannot be changed in the {format} format"
+        )));
+    }
+    let algorithm = match &args.algo {
+        Some(name) => parse_algorithm(name)?,
+        None => Algorithm::default(),
+    };
+    let kdf = parse_kdf(args.kdf.as_deref().unwrap_or("argon2id"))?;
     let mode = match args.mode {
         Some(mode) => mode,
         None if !args.recipient.is_empty() => ModeArg::Asym,
@@ -314,12 +326,15 @@ fn cmd_encrypt(args: &EncryptArgs, quiet: bool, cancel: &CancelToken) -> CliResu
     };
 
     let mut options = EncryptOptions::new(key);
+    options.format = format;
     options.algorithm = algorithm;
     options.chunkSizeLog2 = args.chunkLog2;
     options.compress = args.compress;
+    options.compressionLevel = args.compressLevel;
     options.signer = signer;
     options.verifyAfterEncrypt = !args.noVerify;
-    if !quiet && matches!(options.key, EncryptKey::Password { .. }) {
+    if !quiet && format == FileFormat::Omerta && matches!(options.key, EncryptKey::Password { .. })
+    {
         eprintln!("Deriving key ({})...", kdf.describe());
     }
     let encryptor = Encryptor::new(&options)?;
@@ -342,7 +357,7 @@ fn cmd_encrypt(args: &EncryptArgs, quiet: bool, cancel: &CancelToken) -> CliResu
             "stdout output is only available when reading from stdin".into(),
         ));
     }
-    let requests = plan_encrypt(&args.paths, args.output.as_deref(), folderMode)?;
+    let requests = plan_encrypt(&args.paths, args.output.as_deref(), folderMode, format)?;
     if requests.is_empty() {
         return Err(CliError::usage("nothing to encrypt".into()));
     }
@@ -457,7 +472,7 @@ fn cmd_decrypt(args: &DecryptArgs, quiet: bool, cancel: &CancelToken) -> CliResu
 
     let requests = plan_decrypt(&args.paths, args.output.as_deref())?;
     if requests.is_empty() {
-        return Err(CliError::usage("no .omerta files found".into()));
+        return Err(CliError::usage("no encrypted files found".into()));
     }
     let progress = BatchProgress::new(total_size(requests.iter().map(|r| r.input.clone())), quiet);
     let flags = JobFlags {
@@ -622,14 +637,40 @@ fn describe_header(path: &Path, header: &Header, size: u64) -> String {
     out
 }
 
+fn describe_compat(path: &Path, info: &CompatInfo) -> String {
+    let mut out = format!(
+        "File:        {}\nFormat:      {}\nAlgorithm:   {}\nLocked with: {}\n",
+        path.display(),
+        info.format.display_name(),
+        info.algorithm,
+        info.key
+    );
+    if !info.entries.is_empty() {
+        out.push_str(&format!("Entries:     {}\n", info.entries.len()));
+        for name in &info.entries {
+            // Names come from the file: keep control characters off the terminal.
+            out.push_str(&format!("  {}\n", name.escape_debug()));
+        }
+    }
+    out
+}
+
+fn describe_file(path: &Path) -> Result<String, Error> {
+    if let Some(info) = inspect_compat(path)? {
+        return Ok(describe_compat(path, &info));
+    }
+    let (header, size) = inspect_path(path)?;
+    Ok(describe_header(path, &header, size))
+}
+
 fn cmd_inspect(args: &InspectArgs) -> CliResult {
     let mut failures = 0;
     for (index, path) in args.paths.iter().enumerate() {
         if index > 0 {
             println!();
         }
-        match inspect_path(path) {
-            Ok((header, size)) => print!("{}", describe_header(path, &header, size)),
+        match describe_file(path) {
+            Ok(description) => print!("{description}"),
             Err(error) => {
                 eprintln!("failed: {}: {error}", path.display());
                 failures += 1;
@@ -675,15 +716,15 @@ fn cmd_verify(args: &VerifyArgs, quiet: bool, cancel: &CancelToken) -> CliResult
     let requests = plan_decrypt(&args.paths, None)?;
     let inputs: Vec<PathBuf> = requests.into_iter().map(|r| r.input).collect();
     if inputs.is_empty() {
-        return Err(CliError::usage("no .omerta files found".into()));
+        return Err(CliError::usage("no encrypted files found".into()));
     }
     let progress = BatchProgress::new(total_size(inputs.iter().cloned()), quiet);
     let results = run_batch(&inputs, args.threads, cancel, |input| {
         let info = verify_path(input, decryptor.as_ref(), &progress, cancel)?;
         if let Some(expected) = &expectedSigner
-            && info.header.signerPublicKey != Some(expected.ed25519)
+            && info.header.as_ref().and_then(|h| h.signerPublicKey) != Some(expected.ed25519)
         {
-            return Err(if info.header.is_signed() {
+            return Err(if info.signer.is_some() {
                 Error::UnexpectedSigner
             } else {
                 Error::NotSigned
@@ -700,7 +741,7 @@ fn cmd_verify(args: &VerifyArgs, quiet: bool, cancel: &CancelToken) -> CliResult
             output: PathBuf::from(status),
             bytesIn: 0,
             bytesOut: 0,
-            payloadKind: info.header.payloadKind,
+            payloadKind: info.header.map_or(PayloadKind::File, |h| h.payloadKind),
             signer: info.signer,
             warnings: Vec::new(),
         })

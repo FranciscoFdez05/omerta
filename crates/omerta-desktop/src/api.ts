@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Action = "encrypt" | "decrypt" | "verify";
 export type Mode = "sym" | "asym";
+export type Format = "omerta" | "age" | "zip";
 
 /** Mirrors `JobSpec` in src-tauri/src/jobs.rs. */
 export interface JobSpec {
@@ -9,6 +10,7 @@ export interface JobSpec {
   paths: string[];
   outputDir: string | null;
   mode: Mode;
+  format: Format;
   algorithm: string;
   kdf: string;
   password: string | null;
@@ -20,7 +22,7 @@ export interface JobSpec {
   identityPassword: string | null;
   signer: string | null;
   folderMode: "container" | "perFile";
-  compress: boolean;
+  compressionLevel: number | null;
   shred: boolean;
   force: boolean;
   threads: number;

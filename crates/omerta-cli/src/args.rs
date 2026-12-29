@@ -28,13 +28,13 @@ pub struct Cli {
 pub enum Command {
     /// Encrypt files or folders.
     Encrypt(EncryptArgs),
-    /// Decrypt .omerta files (folders are searched recursively).
+    /// Decrypt .omerta, .age and AES .zip files (folders are searched recursively).
     Decrypt(DecryptArgs),
     /// Generate a key pair for the asymmetric mode.
     Keygen(KeygenArgs),
-    /// Show the header of .omerta files without decrypting.
+    /// Show the header of encrypted files without decrypting.
     Inspect(InspectArgs),
-    /// Check the integrity of .omerta files.
+    /// Check the integrity of encrypted files.
     Verify(VerifyArgs),
 }
 
@@ -67,9 +67,17 @@ pub struct EncryptArgs {
     #[arg(long = "mode", value_enum)]
     pub mode: Option<ModeArg>,
 
-    /// aes-256-gcm, xchacha20-poly1305, aes-256-gcm-siv or cascade.
-    #[arg(long = "algo", default_value = "xchacha20-poly1305")]
-    pub algo: String,
+    /// xchacha20-poly1305, aes-256-gcm, aes-256-gcm-siv, chacha20-poly1305,
+    /// serpent-256-eax, cascade or triple-cascade. Only for the omerta format.
+    /// [default: xchacha20-poly1305]
+    #[arg(long = "algo")]
+    pub algo: Option<String>,
+
+    /// omerta: every feature, opened only by Omerta. age: ChaCha20-Poly1305,
+    /// opened by age and rage. zip: AES-256, opened by 7-Zip and WinRAR.
+    /// age and zip only support a password.
+    #[arg(long = "format", value_name = "FORMAT", default_value = "omerta")]
+    pub format: String,
 
     /// Recipient public key file (.omerta-pub). Repeat for several recipients.
     #[arg(long = "recipient", short = 'r', value_name = "PUBKEY")]
@@ -81,8 +89,9 @@ pub struct EncryptArgs {
 
     /// argon2id or scrypt, with optional parameters:
     /// "argon2id:m=262144,t=3,p=4" (m in KiB) or "scrypt:n=17,r=8,p=1" (N = 2^n).
-    #[arg(long = "kdf", default_value = "argon2id")]
-    pub kdf: String,
+    /// Only for the omerta format. [default: argon2id]
+    #[arg(long = "kdf")]
+    pub kdf: Option<String>,
 
     /// Output file, or output folder when there are several inputs. "-" writes to stdout.
     #[arg(long = "output", short = 'o', value_name = "PATH")]
@@ -93,9 +102,14 @@ pub struct EncryptArgs {
     #[arg(long = "recursive", short = 'R')]
     pub recursive: bool,
 
-    /// Compress folder containers with zstd.
+    /// Compress before encrypting: zstd, or Deflate in the zip format.
     #[arg(long = "compress", short = 'z')]
     pub compress: bool,
+
+    /// Level, 1 (fastest) to 22 (smallest). Deflate stops at 9.
+    #[arg(long = "compress-level", value_name = "LEVEL", default_value_t = 3, requires = "compress",
+        value_parser = clap::value_parser!(i32).range(1..=22))]
+    pub compressLevel: i32,
 
     /// Securely delete the originals after successful encryption (not reliable on SSDs).
     #[arg(long = "shred")]
@@ -131,7 +145,7 @@ pub struct EncryptArgs {
 
 #[derive(Args, Debug)]
 pub struct DecryptArgs {
-    /// .omerta files, or folders to search for them. Use "-" for standard input.
+    /// .omerta, .age or AES .zip files, or folders to search for them. Use "-" for standard input.
     #[arg(required = true, value_name = "PATH")]
     pub paths: Vec<PathBuf>,
 
@@ -200,14 +214,14 @@ pub struct KeygenArgs {
 
 #[derive(Args, Debug)]
 pub struct InspectArgs {
-    /// .omerta files.
+    /// .omerta, .age or AES .zip files.
     #[arg(required = true, value_name = "FILE")]
     pub paths: Vec<PathBuf>,
 }
 
 #[derive(Args, Debug)]
 pub struct VerifyArgs {
-    /// .omerta files, or folders to search for them.
+    /// .omerta, .age or AES .zip files, or folders to search for them.
     #[arg(required = true, value_name = "PATH")]
     pub paths: Vec<PathBuf>,
 

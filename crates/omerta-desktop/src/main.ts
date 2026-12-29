@@ -1,5 +1,6 @@
 import "./styles.css";
 
+import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
@@ -9,6 +10,7 @@ import {
   asUiError,
   type Action,
   type FinishedEvent,
+  type Format,
   type JobSpec,
   type KeyEntry,
   type Mode,
@@ -139,6 +141,7 @@ function setAction(action: Action): void {
   byId("start").textContent = t(
     action === "encrypt" ? "actionEncrypt" : action === "decrypt" ? "actionDecrypt" : "actionVerify",
   );
+  applyFormat();
 }
 
 function setMode(mode: Mode): void {
@@ -148,6 +151,22 @@ function setMode(mode: Mode): void {
   });
   document.body.dataset.mode = mode;
 }
+
+/** Formats of other programs only support a password. */
+function applyFormat(): void {
+  const format = selectedFormat();
+  document.body.dataset.format = format;
+  if (state.action === "encrypt" && format !== "omerta") setMode("sym");
+  const hint = byId("formatHint");
+  hint.classList.toggle("hidden", format === "omerta");
+  hint.textContent = format === "zip" ? t("formatZipHint") : format === "age" ? t("formatAgeHint") : "";
+}
+
+function selectedFormat(): Format {
+  return byId<HTMLSelectElement>("format").value as Format;
+}
+
+const isEncryptedName = (path: string): boolean => /\.(omerta|age)$/i.test(path);
 
 // ------------------------------------------------------------ selection
 
@@ -163,7 +182,10 @@ function addPaths(paths: string[]): void {
 async function suggestModeFromSelection(): Promise<void> {
   if (state.action === "encrypt") return;
   const first = state.selection.find((p) => p.toLowerCase().endsWith(".omerta"));
-  if (!first) return;
+  if (!first) {
+    if (state.selection.some((p) => /\.(age|zip)$/i.test(p))) setMode("sym");
+    return;
+  }
   try {
     const info = await api.inspectFile(first);
     if (info.needsIdentity && !info.needsPassword) setMode("asym");
@@ -180,7 +202,7 @@ function renderSelection(): void {
     const row = element("li");
     const name = element("span", "name", baseName(path));
     name.title = path;
-    const remove = element("button", "link", "x");
+    const remove = element("button", "link", "✕");
     remove.addEventListener("click", () => {
       state.selection = state.selection.filter((p) => p !== path);
       renderSelection();
@@ -189,6 +211,7 @@ function renderSelection(): void {
     list.append(row);
   }
   byId("selectionEmpty").classList.toggle("hidden", state.selection.length > 0);
+  byId("statusSelection").textContent = `${t("selection")}: ${state.selection.length}`;
 }
 
 function renderKeyfiles(): void {
@@ -197,7 +220,7 @@ function renderKeyfiles(): void {
   for (const path of state.keyfiles) {
     const chip = element("span", "chip", baseName(path));
     chip.title = path;
-    const remove = element("button", "link", "x");
+    const remove = element("button", "link", "✕");
     remove.addEventListener("click", () => {
       state.keyfiles = state.keyfiles.filter((p) => p !== path);
       renderKeyfiles();
@@ -208,6 +231,7 @@ function renderKeyfiles(): void {
 }
 
 function setupSelection(): void {
+  byId("format").addEventListener("change", applyFormat);
   byId("addFiles").addEventListener("click", async () => {
     const picked = await open({ multiple: true, directory: false });
     if (picked) addPaths(Array.isArray(picked) ? picked : [picked]);
@@ -250,7 +274,7 @@ function setupSelection(): void {
     } else if (payload.type === "drop") {
       dropZone.classList.remove("dragging");
       addPaths(payload.paths);
-      if (payload.paths.every((p) => p.toLowerCase().endsWith(".omerta")) && state.action === "encrypt") {
+      if (payload.paths.every(isEncryptedName) && state.action === "encrypt") {
         setAction("decrypt");
         void suggestModeFromSelection();
       }
@@ -303,6 +327,7 @@ function renderKeyPickers(): void {
   const own = state.keys.filter((k) => k.hasPrivate);
   fillKeySelect(byId<HTMLSelectElement>("identity"), own, null);
   byId("identityHint").classList.toggle("hidden", own.length > 0);
+  byId("signHint").classList.toggle("hidden", own.length > 0);
   fillKeySelect(byId<HTMLSelectElement>("signKey"), own, t("signNone"));
   fillKeySelect(byId<HTMLSelectElement>("signer"), state.keys, t("signerAny"));
   updateSignPasswordVisibility();
@@ -411,8 +436,10 @@ function setupKeys(): void {
     }
   });
 
-  byId("goToKeys").addEventListener("click", () => {
-    document.querySelector<HTMLButtonElement>('.tab[data-tab="keys"]')?.click();
+  document.querySelectorAll<HTMLButtonElement>(".go-to-keys").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelector<HTMLButtonElement>('.tab[data-tab="keys"]')?.click();
+    });
   });
 
   byId("importKey").addEventListener("click", async () => {
@@ -542,11 +569,14 @@ function collectSpec(): JobSpec | null {
   const value = (id: string) => byId<HTMLInputElement | HTMLSelectElement>(id).value;
   const checked = (id: string) => byId<HTMLInputElement>(id).checked;
   const password = value("password");
+  const format = state.action === "encrypt" ? selectedFormat() : "omerta";
+  const keyfiles = format === "omerta" ? state.keyfiles : [];
   const spec: JobSpec = {
     action: state.action,
     paths: [...state.selection],
     outputDir: state.action === "verify" ? null : state.outputDir,
     mode: state.mode,
+    format,
     algorithm: value("algorithm"),
     kdf: value("kdf"),
     password: null,
@@ -557,8 +587,8 @@ function collectSpec(): JobSpec | null {
     identity: null,
     identityPassword: null,
     signer: null,
-    folderMode: value("folderMode") === "perFile" ? "perFile" : "container",
-    compress: checked("compress"),
+    folderMode: format === "age" || value("folderMode") === "perFile" ? "perFile" : "container",
+    compressionLevel: format === "age" ? null : Number(value("compression")) || null,
     shred: state.action === "encrypt" && checked("shred"),
     force: checked("force"),
     threads: Number(value("threads")) || 0,
@@ -566,7 +596,7 @@ function collectSpec(): JobSpec | null {
 
   if (state.mode === "sym") {
     if (state.action === "encrypt") {
-      if (!password && state.keyfiles.length === 0) {
+      if (!password && keyfiles.length === 0) {
         toast(t("errPasswordEmpty"), true);
         return null;
       }
@@ -576,7 +606,7 @@ function collectSpec(): JobSpec | null {
       }
     }
     spec.password = password;
-    spec.keyfiles = [...state.keyfiles];
+    spec.keyfiles = [...keyfiles];
   } else if (state.action === "encrypt") {
     spec.recipients = [...byId("recipientList").querySelectorAll<HTMLInputElement>("input:checked")].map(
       (i) => i.value,
@@ -596,7 +626,7 @@ function collectSpec(): JobSpec | null {
 
   if (state.action === "encrypt") {
     const signKey = value("signKey");
-    if (signKey) {
+    if (signKey && format === "omerta") {
       spec.signKey = signKey;
       spec.signPassword = value("signPassword");
     }
@@ -736,6 +766,10 @@ async function setupSettings(): Promise<void> {
     byId("keyFolder").textContent = "-";
   }
 
+  byId("statusVersion").textContent = await getVersion()
+    .then((version) => `Omertà ${version}`)
+    .catch(() => "Omertà");
+
   const shredWarning = byId("shredWarning");
   shredWarning.textContent = await api.shredWarning().catch(() => "");
   byId<HTMLInputElement>("shred").addEventListener("change", (event) => {
@@ -746,6 +780,7 @@ async function setupSettings(): Promise<void> {
 function retranslate(): void {
   translateDocument();
   setAction(state.action);
+  renderSelection();
   renderKeyPickers();
   renderKeyTable();
   for (const job of state.jobs.values()) renderJob(job);

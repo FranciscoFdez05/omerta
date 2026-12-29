@@ -286,11 +286,6 @@ impl Header {
         if self.slots.is_empty() || self.slots.len() > MAX_SLOTS {
             return Err(Error::MalformedHeader("bad number of key slots"));
         }
-        if self.payloadKind == PayloadKind::File && self.compression != Compression::None {
-            return Err(Error::MalformedHeader(
-                "compression is only valid for containers",
-            ));
-        }
         Ok(())
     }
 

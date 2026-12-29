@@ -8,10 +8,6 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="brand">
-        <img src="/logo.svg" alt="" class="brand-logo" />
-        <span class="brand-name">Omertà</span>
-      </div>
       <nav class="tabs" role="tablist">
         <button class="tab active" data-tab="work" data-i18n="tabWork"></button>
         <button class="tab" data-tab="keys" data-i18n="tabKeys"></button>
@@ -36,7 +32,6 @@
             </div>
 
             <div id="dropZone" class="drop-zone">
-              <img src="/logo.svg" alt="" class="drop-logo" />
               <p class="drop-title" data-i18n="dropTitle"></p>
               <p class="muted" data-i18n="dropHint"></p>
               <div class="button-row">
@@ -59,7 +54,17 @@
             <div class="card options">
               <h3 data-i18n="options"></h3>
 
-              <label class="field">
+              <div class="only-encrypt field">
+                <span data-i18n="format"></span>
+                <select id="format">
+                  <option value="omerta" data-i18n="formatOmerta"></option>
+                  <option value="zip" data-i18n="formatZip"></option>
+                  <option value="age" data-i18n="formatAge"></option>
+                </select>
+              </div>
+              <p id="formatHint" class="hint only-encrypt hidden"></p>
+
+              <label class="field no-compat">
                 <span data-i18n="mode"></span>
                 <div class="segmented small" id="modeSelector">
                   <button data-mode="sym" class="active" data-i18n="modeSym"></button>
@@ -67,13 +72,26 @@
                 </div>
               </label>
 
-              <div class="only-encrypt field">
+              <div class="only-encrypt field no-compat">
                 <span data-i18n="algorithm"></span>
                 <select id="algorithm">
                   <option value="xchacha20-poly1305">XChaCha20-Poly1305</option>
                   <option value="aes-256-gcm">AES-256-GCM</option>
                   <option value="aes-256-gcm-siv">AES-256-GCM-SIV</option>
+                  <option value="chacha20-poly1305">ChaCha20-Poly1305</option>
+                  <option value="serpent-256-eax">Serpent-256-EAX</option>
                   <option value="cascade">AES-256-GCM + XChaCha20-Poly1305</option>
+                  <option value="triple-cascade">AES-256 + Serpent-256 + XChaCha20</option>
+                </select>
+              </div>
+
+              <div class="only-encrypt field no-age">
+                <span data-i18n="compression"></span>
+                <select id="compression">
+                  <option value="0" data-i18n="compressionNone"></option>
+                  <option value="1" data-i18n="compressionFast"></option>
+                  <option value="3" data-i18n="compressionNormal"></option>
+                  <option value="19" data-i18n="compressionMax"></option>
                 </select>
               </div>
 
@@ -87,12 +105,12 @@
                   <span data-i18n="confirmPassword"></span>
                   <input id="passwordConfirm" type="password" autocomplete="new-password" />
                 </label>
-                <div class="field">
+                <div class="field no-compat">
                   <span data-i18n="keyfiles"></span>
                   <div class="chips" id="keyfileList"></div>
                   <button id="addKeyfile" class="link" data-i18n="addKeyfile"></button>
                 </div>
-                <label class="field only-encrypt">
+                <label class="field only-encrypt no-compat">
                   <span data-i18n="kdf"></span>
                   <select id="kdf">
                     <option value="argon2id" data-i18n="kdfStandard"></option>
@@ -115,7 +133,7 @@
                   </label>
                   <p id="identityHint" class="hint hidden">
                     <span data-i18n="identityHint"></span>
-                    <button id="goToKeys" class="link" data-i18n="goToKeys"></button>
+                    <button class="link go-to-keys" data-i18n="goToKeys"></button>
                   </p>
                   <label class="field">
                     <span data-i18n="identityPassword"></span>
@@ -127,22 +145,27 @@
               <details class="advanced">
                 <summary data-i18n="advanced"></summary>
                 <div class="only-encrypt">
-                  <label class="field">
-                    <span data-i18n="signWith"></span>
-                    <select id="signKey"></select>
-                  </label>
-                  <label class="field" id="signPasswordField">
-                    <span data-i18n="signPassword"></span>
-                    <input id="signPassword" type="password" autocomplete="off" />
-                  </label>
-                  <label class="field">
+                  <div class="no-compat">
+                    <label class="field">
+                      <span data-i18n="signWith"></span>
+                      <select id="signKey"></select>
+                    </label>
+                    <p id="signHint" class="hint hidden">
+                      <span data-i18n="signHint"></span>
+                      <button class="link go-to-keys" data-i18n="goToKeys"></button>
+                    </p>
+                    <label class="field" id="signPasswordField">
+                      <span data-i18n="signPassword"></span>
+                      <input id="signPassword" type="password" autocomplete="off" />
+                    </label>
+                  </div>
+                  <label class="field no-age">
                     <span data-i18n="folderMode"></span>
                     <select id="folderMode">
                       <option value="container" data-i18n="folderContainer"></option>
                       <option value="perFile" data-i18n="folderPerFile"></option>
                     </select>
                   </label>
-                  <label class="check"><input id="compress" type="checkbox" /> <span data-i18n="compress"></span></label>
                   <label class="check"><input id="shred" type="checkbox" /> <span data-i18n="shred"></span></label>
                   <p id="shredWarning" class="warning hidden"></p>
                 </div>
@@ -245,6 +268,11 @@
         </div>
       </section>
     </main>
+
+    <footer class="statusbar">
+      <span id="statusSelection"></span>
+      <span id="statusVersion"></span>
+    </footer>
 
     <div id="toast" class="toast hidden"></div>
     <script type="module" src="/src/main.ts"></script>

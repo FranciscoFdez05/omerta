@@ -46,6 +46,9 @@ fn symmetric_roundtrip_every_algorithm() {
         "xchacha20-poly1305",
         "aes-256-gcm-siv",
         "cascade",
+        "chacha20-poly1305",
+        "serpent-256-eax",
+        "triple-cascade",
     ] {
         encrypt(dir.path(), &["--algo", algo, "--force", "hello.txt"])
             .success()
@@ -57,6 +60,24 @@ fn symmetric_roundtrip_every_algorithm() {
         .success();
         assert_eq!(fs::read(dir.path().join("out.txt")).unwrap(), b"hola mundo");
     }
+}
+
+#[test]
+fn compresses_single_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = b"repeat me ".repeat(10_000);
+    fs::write(dir.path().join("a.txt"), &data).unwrap();
+    encrypt(dir.path(), &["-z", "--compress-level", "19", "a.txt"]).success();
+    assert!(fs::metadata(dir.path().join("a.txt.omerta")).unwrap().len() < 5_000);
+    omerta()
+        .current_dir(dir.path())
+        .args(["inspect", "a.txt.omerta"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("zstd"));
+    decrypt(dir.path(), &["a.txt.omerta", "-o", "b.txt"]).success();
+    assert_eq!(fs::read(dir.path().join("b.txt")).unwrap(), data);
+    encrypt(dir.path(), &["-z", "--compress-level", "23", "a.txt"]).code(2);
 }
 
 #[test]
@@ -326,4 +347,36 @@ fn passwords_are_never_arguments() {
         .args(["encrypt", "--password", "x", "file"])
         .assert()
         .code(2);
+}
+
+#[test]
+fn formats_of_other_programs() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.txt"), b"interoperable").unwrap();
+    let run = |args: &[&str]| {
+        omerta()
+            .current_dir(dir.path())
+            .args(["encrypt", "--password-env", "OMERTA_TEST_PW", "-q"])
+            .args(args)
+            .assert()
+    };
+    for format in ["age", "zip"] {
+        let sealed = format!("a.txt.{format}");
+        run(&["--format", format, "a.txt"]).success();
+        omerta()
+            .current_dir(dir.path())
+            .args(["inspect", &sealed])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("password"));
+        decrypt(dir.path(), &[&sealed, "-o", "out.txt", "--force"]).success();
+        assert_eq!(
+            fs::read(dir.path().join("out.txt")).unwrap(),
+            b"interoperable"
+        );
+        // The algorithm and the KDF belong to the format.
+        run(&["--format", format, "--algo", "aes-256-gcm", "a.txt"]).code(2);
+        run(&["--format", format, "--kdf", "argon2id", "a.txt"]).code(2);
+    }
+    run(&["--format", "rar", "a.txt"]).code(2);
 }

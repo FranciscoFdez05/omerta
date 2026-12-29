@@ -11,7 +11,7 @@ use omerta_core::fsops::{Decryptor, Encryptor};
 use omerta_core::seal::EncryptKey;
 use omerta_core::{
     Algorithm, CancelToken, DecryptKey, EncryptOptions, Error, FolderMode, JobFlags, KdfParams,
-    OutputInfo, ProgressSink, plan_decrypt, plan_encrypt, run_batch, verify_path,
+    OutputInfo, PayloadKind, ProgressSink, plan_decrypt, plan_encrypt, run_batch, verify_path,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -86,6 +86,8 @@ pub struct JobSpec {
     paths: Vec<PathBuf>,
     outputDir: Option<PathBuf>,
     mode: String,
+    /// "omerta", "age" or "zip".
+    format: String,
     algorithm: String,
     kdf: String,
     password: Option<String>,
@@ -97,7 +99,8 @@ pub struct JobSpec {
     identityPassword: Option<String>,
     signer: Option<String>,
     folderMode: String,
-    compress: bool,
+    /// zstd level, or null to store without compression.
+    compressionLevel: Option<i32>,
     shred: bool,
     force: bool,
     threads: usize,
@@ -340,13 +343,19 @@ fn run_job(
 
     let results: Vec<(PathBuf, Result<OutputInfo, Error>)> = match spec.action.as_str() {
         "encrypt" => {
-            let encryptor = Encryptor::new(&encrypt_options(app, &mut spec)?)?;
+            let options = encrypt_options(app, &mut spec)?;
+            let encryptor = Encryptor::new(&options)?;
             let folderMode = if spec.folderMode == "perFile" {
                 FolderMode::PerFile
             } else {
                 FolderMode::Container
             };
-            let requests = plan_encrypt(&spec.paths, spec.outputDir.as_deref(), folderMode)?;
+            let requests = plan_encrypt(
+                &spec.paths,
+                spec.outputDir.as_deref(),
+                folderMode,
+                options.format,
+            )?;
             let inputs: Vec<PathBuf> = requests.iter().map(|r| r.input.clone()).collect();
             let progress = makeProgress(total_size(&inputs), requests.len());
             let results = run_batch(&requests, threads, cancel, |request| {
@@ -376,7 +385,7 @@ fn run_job(
                             output: request.input.clone(),
                             bytesIn: 0,
                             bytesOut: 0,
-                            payloadKind: info.header.payloadKind,
+                            payloadKind: info.header.map_or(PayloadKind::File, |h| h.payloadKind),
                             signer: info.signer,
                             warnings: Vec::new(),
                         }
@@ -443,8 +452,12 @@ fn encrypt_options(app: &AppHandle, spec: &mut JobSpec) -> Result<EncryptOptions
         }
     };
     let mut options = EncryptOptions::new(key);
+    options.format = spec.format.parse()?;
     options.algorithm = algorithm;
-    options.compress = spec.compress;
+    if let Some(level) = spec.compressionLevel {
+        options.compress = true;
+        options.compressionLevel = level;
+    }
     if let Some(name) = spec.signKey.clone() {
         let password = take_secret(&mut spec.signPassword).unwrap_or_default();
         options.signer = Some(keystore::load_private(app, &name, &password)?);
@@ -477,6 +490,7 @@ fn decrypt_key(app: &AppHandle, spec: &mut JobSpec) -> Result<DecryptKey, UiErro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omerta_core::FileFormat;
 
     /// The frontend sends exactly this shape (see `JobSpec` in src/api.ts).
     #[test]
@@ -486,6 +500,7 @@ mod tests {
             "paths": ["C:\\data\\a.txt"],
             "outputDir": null,
             "mode": "sym",
+            "format": "zip",
             "algorithm": "cascade",
             "kdf": "argon2id",
             "password": "pw",
@@ -497,7 +512,7 @@ mod tests {
             "identityPassword": null,
             "signer": null,
             "folderMode": "perFile",
-            "compress": true,
+            "compressionLevel": 3,
             "shred": false,
             "force": false,
             "threads": 0
@@ -505,7 +520,8 @@ mod tests {
         let spec: JobSpec = serde_json::from_str(json).unwrap();
         assert_eq!(spec.action, "encrypt");
         assert_eq!(spec.folderMode, "perFile");
+        assert_eq!(spec.format.parse::<FileFormat>().unwrap(), FileFormat::Zip);
         assert_eq!(spec.password.as_deref(), Some("pw"));
-        assert!(spec.compress);
+        assert_eq!(spec.compressionLevel, Some(3));
     }
 }
