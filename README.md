@@ -10,7 +10,7 @@
 <h1 align="center">Omertà</h1>
 
 <p align="center">
-	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-1.0.0-3DDC97" alt="Versión 1.0.0" /></a>
+	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-1.1.0-3DDC97" alt="Versión 1.1.0" /></a>
 	<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT" /></a>
 </p>
 
@@ -37,7 +37,7 @@ Omertà cifra archivos y carpetas sueltos con cifrado autenticado. Se inspira en
 - **Archivos y carpetas**, de uno en uno o por lotes, con varios archivos en paralelo.
 - **Dos modos para carpetas**: contenedor (toda la carpeta en un único archivo) o archivo por archivo (conserva la estructura).
 - **Siete algoritmos**: XChaCha20-Poly1305 (por defecto), AES-256-GCM, AES-256-GCM-SIV, ChaCha20-Poly1305, Serpent-256-EAX, cascada AES-256-GCM + XChaCha20-Poly1305 y triple cascada AES-256 + Serpent-256 + XChaCha20. Las cascadas usan claves independientes derivadas con HKDF.
-- **Compatible con otros programas**: con contraseña, también cifra y descifra en formato [age](https://age-encryption.org) (ChaCha20-Poly1305) y ZIP con AES-256 (7-Zip, WinRAR y otros).
+- **Compatible con otros programas**: con contraseña, también cifra y descifra en ZIP y 7z (7-Zip, WinRAR y otros), OpenPGP (GnuPG, Kleopatra y otros) y [age](https://age-encryption.org). En ZIP y OpenPGP puedes elegir el algoritmo.
 - **Compresión zstd** opcional antes de cifrar, para archivos y carpetas.
 - **Modo contraseña** con Argon2id (por defecto) o scrypt, de parámetros configurables. Admite keyfiles además de la contraseña.
 - **Modo de clave pública** para uno o varios destinatarios: cada archivo tiene su propia clave aleatoria, envuelta con X25519 + HKDF. Las claves pueden ser híbridas post-cuánticas con ML-KEM-768.
@@ -65,7 +65,7 @@ Hay versiones para x64, x86 y ARM64 en Windows, y para x64 y ARM64 en Linux. Web
 
 | Qué | Versión |
 |---|---|
-| [Rust](https://rustup.rs) | Estable, 1.94 o posterior (1.89 si solo compilas la herramienta de terminal) |
+| [Rust](https://rustup.rs) | Estable, 1.94 o posterior (1.93 si solo compilas la herramienta de terminal) |
 | Windows | Visual Studio Build Tools con "Desarrollo para el escritorio con C++" |
 | [Node.js](https://nodejs.org), solo para el escritorio | 20.19 o posterior de la rama 20, o 22.12 o posterior |
 | Linux, solo para el escritorio | `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev` y `patchelf` |
@@ -76,14 +76,14 @@ Hay versiones para x64, x86 y ARM64 en Windows, y para x64 y ARM64 en Linux. Web
 
 | Windows | Instalador | Portable | Terminal |
 |---|---|---|---|
-| x64 (AMD o Intel) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-x64.exe) |
-| x86 (32 bits) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-x86.exe) |
-| ARM64 | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/Omerta-1.0.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-cli-1.0.0-win-arm64.exe) |
+| x64 (AMD o Intel) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-x64.exe) |
+| x86 (32 bits) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-x86.exe) |
+| ARM64 | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-arm64.exe) |
 
 | Linux | Escritorio y terminal |
 |---|---|
-| x64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-1.0.0-linux-x64.tar.gz) |
-| ARM64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/omerta-1.0.0-linux-arm64.tar.gz) |
+| x64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-1.1.0-linux-x64.tar.gz) |
+| ARM64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-1.1.0-linux-arm64.tar.gz) |
 
 Si dudas, elige **x64**. Todos los archivos están en la [última versión](https://github.com/FranciscoFdez05/omerta/releases/latest).
 
@@ -92,7 +92,7 @@ Si dudas, elige **x64**. Todos los archivos están en la [última versión](http
 - **Terminal**: cambia el nombre del archivo a `omerta.exe` y cópialo a una carpeta que esté en tu `PATH`.
 - **Linux**: descomprime el archivo con `tar -xzf` y copia `omerta` (terminal) y `omerta-desktop` (escritorio) a una carpeta que esté en tu `PATH`.
 
-Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar una advertencia. Para comprobar una descarga, compara el resultado de `Get-FileHash archivo.exe` con el archivo [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.0.0/SHA256SUMS).
+Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar una advertencia. Para comprobar una descarga, compara el resultado de `Get-FileHash archivo.exe` con el archivo [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/SHA256SUMS).
 
 ### Compilar desde el código
 
@@ -126,9 +126,9 @@ Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar u
 ### Aplicación de escritorio
 
 1. En **Cifrar y descifrar**, elige **Cifrar**, **Descifrar** o **Verificar**.
-2. Arrastra archivos o carpetas a la ventana, o usa **Añadir archivos** y **Añadir carpeta**. Si todos los que sueltas son `.omerta`, la aplicación pasa sola a **Descifrar**.
+2. Arrastra archivos o carpetas a la ventana, o usa **Añadir archivos** y **Añadir carpeta**. Si todos los que sueltas son `.omerta`, `.age` o `.gpg`, la aplicación pasa sola a **Descifrar**.
 3. Elige el modo: **Contraseña** o **Claves públicas**.
-4. Si vas a cifrar, elige el formato (`.omerta`, ZIP o age), el algoritmo y la compresión. La firma, el modo de carpeta, el borrado seguro y la carpeta de salida están en **Opciones avanzadas**.
+4. Si vas a cifrar, elige el formato (`.omerta`, ZIP, 7z, OpenPGP o age), el algoritmo y la compresión. La firma, el modo de carpeta, el borrado seguro y la carpeta de salida están en **Opciones avanzadas**.
 5. Pulsa el botón **Cifrar**, **Descifrar** o **Verificar** del final. El trabajo aparece en la **Cola de trabajos** con su progreso, y se puede cancelar.
 
 | Pestaña | Qué puedes hacer |
@@ -181,17 +181,22 @@ Los `.omerta` solo los abre Omertà. Si la otra persona no lo tiene, elige otro 
 
 ```bash
 omerta encrypt --format zip Fotos/          # Fotos.zip, para 7-Zip, WinRAR...
+omerta encrypt --format 7z Fotos/           # Fotos.7z, igual pero con los nombres ocultos
+omerta encrypt --format gpg informe.pdf     # informe.pdf.gpg, para GnuPG, Kleopatra...
 omerta encrypt --format age informe.pdf     # informe.pdf.age, para age, rage...
-omerta decrypt Fotos.zip informe.pdf.age    # también los creados con esos programas
+omerta encrypt --format gpg --algo camellia-256 informe.pdf    # con otro algoritmo
+omerta decrypt Fotos.7z informe.pdf.gpg     # también los creados con esos programas
 ```
 
 | Formato | Algoritmo | Carpetas | Limitaciones |
 |---|---|---|---|
 | `omerta` | Los siete | Sí | Solo lo abre Omertà |
-| `zip` | AES-256 | Sí | Los nombres quedan a la vista y protege peor las contraseñas débiles: usa una larga |
-| `age` | ChaCha20-Poly1305 | Solo archivo por archivo (`--recursive`) | Sin compresión |
+| `zip` | `aes-256` (por defecto), `aes-192`, `aes-128` | Sí | Los nombres quedan a la vista y protege peor las contraseñas débiles: usa una larga |
+| `7z` | `aes-256` | Sí | Oculta los nombres, pero no detecta si alguien modifica el archivo a propósito |
+| `gpg` | `aes-256` (por defecto), `aes-192`, `aes-128`, `camellia-256`, `twofish-256` | Solo archivo por archivo (`--recursive`) | La compresión no tiene niveles |
+| `age` | `chacha20-poly1305` | Solo archivo por archivo (`--recursive`) | Sin compresión |
 
-`zip` y `age` solo admiten contraseña: no tienen keyfiles, claves públicas de Omertà ni firma. Los demás algoritmos no tienen un formato común con otros programas. El Explorador de Windows no abre ZIP con AES: hace falta 7-Zip o similar.
+Estos formatos solo admiten contraseña: no tienen keyfiles, claves públicas ni firma. Los demás algoritmos de Omertà no tienen un formato común con otros programas. El Explorador de Windows no abre ZIP ni 7z con AES: hace falta 7-Zip o similar.
 
 **Claves públicas y firma**
 
@@ -225,8 +230,8 @@ tar c carpeta | omerta encrypt - > carpeta.tar.omerta   # de la entrada a la sal
 
 | Opción de `encrypt` | Descripción | Por defecto |
 |---|---|---|
-| `--algo` | `xchacha20-poly1305`, `aes-256-gcm`, `aes-256-gcm-siv`, `chacha20-poly1305`, `serpent-256-eax`, `cascade` o `triple-cascade` | `xchacha20-poly1305` |
-| `--format` | `omerta`, `age` o `zip` | `omerta` |
+| `--algo` | `xchacha20-poly1305`, `aes-256-gcm`, `aes-256-gcm-siv`, `chacha20-poly1305`, `serpent-256-eax`, `cascade` o `triple-cascade`. En otros formatos, los de la tabla anterior | `xchacha20-poly1305` |
+| `--format` | `omerta`, `zip`, `7z`, `gpg` o `age` | `omerta` |
 | `--mode sym\|asym` | Contraseña o claves públicas | Según `--recipient` |
 | `--recipient` | Clave pública del destinatario; se puede repetir | |
 | `--keyfile` | Keyfile además de la contraseña; se puede repetir | |

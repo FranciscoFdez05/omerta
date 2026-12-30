@@ -1,7 +1,8 @@
-# Try the Windows files of a release: smoke_test.ps1 -Folder dist
+# Try the Windows files of a release: smoke_test.ps1 -Folder dist [-Previous setup.exe]
+# With the installer of the previous version, it also tries the update.
 # Installs into a temporary folder and uninstalls. Do not run it on a computer
 # where Omerta is installed: it stops instead of touching that installation.
-param([Parameter(Mandatory)][string]$Folder)
+param([Parameter(Mandatory)][string]$Folder, [string]$Previous)
 
 $ErrorActionPreference = 'Stop'
 $Folder = (Resolve-Path $Folder).Path
@@ -34,8 +35,10 @@ function Test-Window([string]$exe, [string]$name) {
     }
 }
 
-# Left by the uninstaller: the last folder and the extension of the files.
-$leftovers = @("HKCU:\Software\FranciscoFdez05\Omert$([char]0xE0)", 'HKCU:\Software\Classes\.omerta') |
+$data = "$env:APPDATA\io.github.franciscofdez05.omerta"
+
+# Left by the uninstaller: the last folder, the extension of the files and the keys.
+$leftovers = @($data, "HKCU:\Software\FranciscoFdez05\Omert$([char]0xE0)", 'HKCU:\Software\Classes\.omerta') |
     Where-Object { -not (Test-Path $_) }
 
 try {
@@ -56,7 +59,7 @@ try {
     $env:OMERTA_TEST_PW = 'smoke test password'
     $plain = Join-Path $work 'plain.txt'
     Set-Content $plain 'hello from omerta'
-    foreach ($format in 'omerta', 'age', 'zip') {
+    foreach ($format in 'omerta', 'age', 'zip', '7z', 'gpg') {
         $encrypted = Join-Path $work "enc.$format"
         $output = Join-Path $work "out-$format"
         & $cli encrypt -q --format $format --password-env OMERTA_TEST_PW -o $encrypted $plain
@@ -72,7 +75,23 @@ try {
 
     if (Get-Installation) { throw 'Omerta is already installed: the installer was not tried' }
     $target = Join-Path $work 'install'
-    Start-Process $setup.FullName -ArgumentList '/S', "/D=$target" -Wait
+    if ($Previous) {
+        Assert-That (-not (Test-Path "$data\keys\smoke.omerta-key")) 'No key left by another test'
+        Start-Process (Resolve-Path $Previous).Path -ArgumentList '/S', "/D=$target" -Wait
+        $old = Get-Installation
+        Assert-That (@($old).Count -eq 1) "Previous version installed: $($old.DisplayVersion)"
+        Test-Window "$target\omerta-desktop.exe" 'Previous version'
+        New-Item -ItemType Directory -Force "$data\keys" | Out-Null
+        & $cli keygen --password-env OMERTA_TEST_PW -o "$data\keys\smoke"
+        $key = (Get-FileHash "$data\keys\smoke.omerta-key").Hash
+        # Without a folder: it must find the previous installation.
+        Start-Process $setup.FullName -ArgumentList '/S' -Wait
+        Assert-That ((Get-FileHash "$data\keys\smoke.omerta-key").Hash -eq $key) 'Update keeps the keys'
+        Assert-That ((Get-Installation).InstallLocation -eq $old.InstallLocation) 'Update uses the same folder'
+        Assert-That ((Get-Item "$target\omerta-desktop.exe").VersionInfo.ProductVersion.Trim() -eq $version) 'Update replaces the app'
+    } else {
+        Start-Process $setup.FullName -ArgumentList '/S', "/D=$target" -Wait
+    }
     $entry = Get-Installation
     Assert-That (@($entry).Count -eq 1 -and $entry.DisplayVersion -eq $version) 'Installer registers one installation'
     Assert-That ($entry.Publisher -eq 'FranciscoFdez05') 'Installer: publisher'

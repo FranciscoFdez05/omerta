@@ -9,7 +9,7 @@ cd "$work"
 
 export OMERTA_TEST_PW="smoke test password"
 echo "hello from omerta" > plain.txt
-for format in omerta age zip; do
+for format in omerta age zip 7z gpg; do
   ./omerta encrypt -q --format "$format" --password-env OMERTA_TEST_PW -o "enc.$format" plain.txt
   ./omerta verify -q --password-env OMERTA_TEST_PW "enc.$format"
   ./omerta decrypt -q --password-env OMERTA_TEST_PW -o "out-$format" "enc.$format"

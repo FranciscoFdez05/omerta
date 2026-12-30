@@ -100,7 +100,12 @@ jobs:
       - name: Try the packaged files (Windows)
         if: runner.os == 'Windows'
         shell: powershell
-        run: ./scripts/smoke_test.ps1 -Folder dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern "Omerta-*-${{ matrix.name }}-setup.exe" --dir previous
+          if ($LASTEXITCODE -ne 0) { throw 'The previous installer could not be downloaded' }
+          ./scripts/smoke_test.ps1 -Folder dist -Previous (Get-Item previous\*.exe).FullName
       - name: Try the packaged files (Linux)
         if: runner.os == 'Linux'
         run: bash scripts/smoke_test.sh dist

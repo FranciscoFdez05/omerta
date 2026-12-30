@@ -1,5 +1,25 @@
 # Historial de cambios
 
+## 1.1.0 (2026-12-30)
+
+### Cambiado
+
+- La lista de algoritmos de la aplicación depende del formato: muestra solo los que admite y recuerda el último que elegiste para cada uno mientras la aplicación está abierta. Antes no se mostraba ninguno al elegir ZIP o age.
+- En la herramienta de terminal, `--algo` también sirve con los formatos de otros programas. Antes daba un error con ZIP y age.
+- `inspect` indica si un ZIP usa AES-128, AES-192 o AES-256. Antes solo decía AES.
+- Al soltar en la ventana archivos `.gpg` o `.pgp`, la aplicación pasa sola a **Descifrar**, como ya hacía con `.omerta` y `.age`.
+
+### Añadido
+
+- Formato 7z con AES-256, para archivos y carpetas. Se abre con 7-Zip y programas compatibles y, a diferencia de ZIP, oculta los nombres de los archivos. No detecta si alguien modifica el archivo a propósito: la aplicación lo avisa al elegirlo y al verificar.
+- Formato OpenPGP (`.gpg`), que se abre con GnuPG y programas compatibles. Admite AES-256, AES-192, AES-128, Camellia-256 y Twofish-256. Las carpetas se cifran archivo por archivo.
+- En ZIP se puede elegir AES-256 (por defecto), AES-192 o AES-128.
+- Omertà también descifra los 7z y los OpenPGP con contraseña creados con otros programas, incluidos los OpenPGP en texto (`.asc`). Como ZIP y age, estos formatos solo admiten contraseña.
+
+### Corregido
+
+- Seguridad, solo en la aplicación de escritorio para Linux: se actualizan `zbus` y `zvariant`, las bibliotecas que la comunican con el sistema. Otro programa del mismo equipo podía bloquear la aplicación o hacer que gastara mucha memoria. No afecta a los archivos cifrados. Conviene actualizar.
+
 ## 1.0.0 (2026-12-29)
 
 Primera versión publicada de Omertà, para Windows y Linux.
