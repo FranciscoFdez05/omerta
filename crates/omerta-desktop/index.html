@@ -59,6 +59,8 @@
                 <select id="format">
                   <option value="omerta" data-i18n="formatOmerta"></option>
                   <option value="zip" data-i18n="formatZip"></option>
+                  <option value="7z" data-i18n="format7z"></option>
+                  <option value="gpg" data-i18n="formatGpg"></option>
                   <option value="age" data-i18n="formatAge"></option>
                 </select>
               </div>
@@ -72,17 +74,9 @@
                 </div>
               </label>
 
-              <div class="only-encrypt field no-compat">
+              <div class="only-encrypt field">
                 <span data-i18n="algorithm"></span>
-                <select id="algorithm">
-                  <option value="xchacha20-poly1305">XChaCha20-Poly1305</option>
-                  <option value="aes-256-gcm">AES-256-GCM</option>
-                  <option value="aes-256-gcm-siv">AES-256-GCM-SIV</option>
-                  <option value="chacha20-poly1305">ChaCha20-Poly1305</option>
-                  <option value="serpent-256-eax">Serpent-256-EAX</option>
-                  <option value="cascade">AES-256-GCM + XChaCha20-Poly1305</option>
-                  <option value="triple-cascade">AES-256 + Serpent-256 + XChaCha20</option>
-                </select>
+                <select id="algorithm"></select>
               </div>
 
               <div class="only-encrypt field no-age">
@@ -159,7 +153,7 @@
                       <input id="signPassword" type="password" autocomplete="off" />
                     </label>
                   </div>
-                  <label class="field no-age">
+                  <label class="field no-single-file">
                     <span data-i18n="folderMode"></span>
                     <select id="folderMode">
                       <option value="container" data-i18n="folderContainer"></option>

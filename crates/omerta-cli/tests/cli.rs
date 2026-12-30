@@ -360,7 +360,12 @@ fn formats_of_other_programs() {
             .args(args)
             .assert()
     };
-    for format in ["age", "zip"] {
+    for (format, algorithm) in [
+        ("age", "chacha20-poly1305"),
+        ("zip", "aes-128"),
+        ("7z", "aes-256"),
+        ("gpg", "camellia-256"),
+    ] {
         let sealed = format!("a.txt.{format}");
         run(&["--format", format, "a.txt"]).success();
         omerta()
@@ -374,7 +379,20 @@ fn formats_of_other_programs() {
             fs::read(dir.path().join("out.txt")).unwrap(),
             b"interoperable"
         );
-        // The algorithm and the KDF belong to the format.
+        run(&["--format", format, "--algo", algorithm, "--force", "a.txt"]).success();
+        let verified = omerta()
+            .current_dir(dir.path())
+            .args(["verify", "--password-env", "OMERTA_TEST_PW", &sealed])
+            .assert()
+            .success();
+        // 7z only has checksums: do not claim more.
+        let expected = if format == "7z" {
+            "checksums match"
+        } else {
+            "payload authenticated"
+        };
+        verified.stdout(predicate::str::contains(expected));
+        // Omerta's own algorithms and KDFs are not part of the format.
         run(&["--format", format, "--algo", "aes-256-gcm", "a.txt"]).code(2);
         run(&["--format", format, "--kdf", "argon2id", "a.txt"]).code(2);
     }

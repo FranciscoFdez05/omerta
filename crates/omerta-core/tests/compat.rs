@@ -1,4 +1,4 @@
-//! age and ZIP formats: round trips, tampering and unsupported options.
+//! Formats of other programs: round trips, tampering and unsupported options.
 #![allow(non_snake_case)]
 
 mod common;
@@ -10,9 +10,9 @@ use std::path::Path;
 use common::*;
 use omerta_core::seal::EncryptKey;
 use omerta_core::{
-    Algorithm, CancelToken, DecryptKey, Decryptor, EncryptOptions, Encryptor, Error, FileFormat,
-    FolderMode, JobFlags, NoProgress, decrypt_path, detect_format, encrypt_path, inspect_compat,
-    plan_decrypt, plan_encrypt, verify_path,
+    Algorithm, CancelToken, CompatCipher, DecryptKey, Decryptor, EncryptOptions, Encryptor, Error,
+    FileFormat, FolderMode, JobFlags, NoProgress, decrypt_path, detect_format, encrypt_path,
+    inspect_compat, plan_decrypt, plan_encrypt, verify_path,
 };
 
 fn options(format: FileFormat) -> EncryptOptions {
@@ -80,34 +80,44 @@ fn age_roundtrip_wrong_password_and_damage() {
 }
 
 #[test]
-fn age_streams() {
-    let encryptor = Encryptor::new(&options(FileFormat::Age)).unwrap();
-    let mut sealed = Vec::new();
-    let written = encryptor
-        .encrypt_stream(&b"stream"[..], &mut sealed)
-        .unwrap();
-    assert_eq!(written, sealed.len() as u64);
-    let mut out = Vec::new();
-    Decryptor::new(password_key(PASSWORD))
-        .unwrap()
-        .decrypt_stream(&sealed[..], &mut out)
-        .unwrap();
-    assert_eq!(out, b"stream");
+fn single_file_formats_stream() {
+    for format in [FileFormat::Age, FileFormat::Gpg] {
+        let encryptor = Encryptor::new(&options(format)).unwrap();
+        let mut sealed = Vec::new();
+        let written = encryptor
+            .encrypt_stream(&b"stream"[..], &mut sealed)
+            .unwrap();
+        assert_eq!(written, sealed.len() as u64);
+        let mut out = Vec::new();
+        Decryptor::new(password_key(PASSWORD))
+            .unwrap()
+            .decrypt_stream(&sealed[..], &mut out)
+            .unwrap();
+        assert_eq!(out, b"stream");
+    }
+    for format in [FileFormat::Zip, FileFormat::SevenZ] {
+        let encryptor = Encryptor::new(&options(format)).unwrap();
+        assert!(encryptor.encrypt_stream(&b"x"[..], Vec::new()).is_err());
+    }
 }
 
 #[test]
-fn zip_file_roundtrip_with_and_without_compression() {
-    for compress in [false, true] {
+fn file_roundtrip_with_and_without_compression() {
+    for (format, compress) in [FileFormat::Zip, FileFormat::SevenZ, FileFormat::Gpg]
+        .into_iter()
+        .flat_map(|format| [(format, false), (format, true)])
+    {
         for size in [0, 1, 5000, 300_000] {
             let dir = tempfile::tempdir().unwrap();
             let plain = dir.path().join("año.bin");
             let data = vec![7u8; size];
             fs::write(&plain, &data).unwrap();
-            let mut options = options(FileFormat::Zip);
+            let mut options = options(format);
             options.compress = compress;
             options.compressionLevel = 19;
             encrypt(&options, &plain).unwrap();
-            let sealed = dir.path().join("año.bin.zip");
+            let sealed = dir.path().join(format!("año.bin.{format}"));
+            assert_eq!(detect_format(&sealed).unwrap(), Some(format));
             if compress && size > 5000 {
                 assert!(fs::metadata(&sealed).unwrap().len() < 5000);
             }
@@ -123,34 +133,57 @@ fn zip_file_roundtrip_with_and_without_compression() {
 }
 
 #[test]
-fn zip_folder_roundtrip() {
+fn folder_roundtrip() {
+    for (format, compress) in [
+        (FileFormat::Zip, false),
+        (FileFormat::SevenZ, false),
+        (FileFormat::SevenZ, true),
+    ] {
+        folder_roundtrip_in(format, compress);
+    }
+}
+
+fn folder_roundtrip_in(format: FileFormat, compress: bool) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("Fotos");
     fs::create_dir_all(root.join("sub/vacía")).unwrap();
     fs::write(root.join("uno.txt"), b"uno").unwrap();
     fs::write(root.join("sub/dos.bin"), pseudo_random(70_000, 2)).unwrap();
     fs::write(root.join("sub/empty"), b"").unwrap();
-    encrypt(&options(FileFormat::Zip), &root).unwrap();
-    let sealed = dir.path().join("Fotos.zip");
+    let mut options = options(format);
+    options.compress = compress;
+    encrypt(&options, &root).unwrap();
+    let sealed = dir.path().join(format!("Fotos.{format}"));
     let out = dir.path().join("out");
     decrypt(PASSWORD, &sealed, &out).unwrap();
     assert_eq!(snapshot(&out), snapshot(&root));
 
     let info = inspect_compat(&sealed).unwrap().unwrap();
-    assert_eq!(info.format, FileFormat::Zip);
-    assert!(info.entries.iter().any(|name| name == "sub/dos.bin"));
+    assert_eq!(info.format, format);
+    // 7z hides the names.
+    let visible = info.entries.iter().any(|name| name == "sub/dos.bin");
+    assert_eq!(visible, format == FileFormat::Zip);
+    let raw = fs::read(&sealed).unwrap();
+    let utf16: Vec<u8> = "dos.bin"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert!(!raw.windows(utf16.len()).any(|window| window == utf16));
 }
 
 #[test]
-fn zip_wrong_password_and_damage_leave_nothing() {
-    for compress in [false, true] {
+fn wrong_password_and_damage_leave_nothing() {
+    for (format, compress) in [FileFormat::Zip, FileFormat::SevenZ, FileFormat::Gpg]
+        .into_iter()
+        .flat_map(|format| [(format, false), (format, true)])
+    {
         let dir = tempfile::tempdir().unwrap();
         let plain = dir.path().join("a.bin");
         fs::write(&plain, pseudo_random(50_000, 3)).unwrap();
-        let mut options = options(FileFormat::Zip);
+        let mut options = options(format);
         options.compress = compress;
         encrypt(&options, &plain).unwrap();
-        let sealed = dir.path().join("a.bin.zip");
+        let sealed = dir.path().join(format!("a.bin.{format}"));
         let out = dir.path().join("out.bin");
         assert!(
             decrypt("wrong", &sealed, &out)
@@ -163,8 +196,28 @@ fn zip_wrong_password_and_damage_leave_nothing() {
             bad[position] ^= 1;
             fs::write(&sealed, bad).unwrap();
             let error = decrypt(PASSWORD, &sealed, &out).unwrap_err();
-            assert!(error.is_auth_failure(), "{position}: {error}");
+            assert!(error.is_auth_failure(), "{format} {position}: {error}");
             assert!(!out.exists());
+        }
+        // Cut in the middle and in the last bytes.
+        for length in [good.len() / 2, good.len() - 1, good.len() - 25] {
+            fs::write(&sealed, &good[..length]).unwrap();
+            assert!(
+                decrypt(PASSWORD, &sealed, &out).is_err(),
+                "{format} cut at {length}"
+            );
+            assert!(!out.exists());
+        }
+        // The last bytes hold the integrity check of OpenPGP.
+        if format == FileFormat::Gpg {
+            for fromEnd in 1..=22 {
+                let mut bad = good.clone();
+                bad[good.len() - fromEnd] ^= 1;
+                fs::write(&sealed, bad).unwrap();
+                let error = decrypt(PASSWORD, &sealed, &out).unwrap_err();
+                assert!(error.is_auth_failure(), "{fromEnd}: {error}");
+                assert!(!out.exists());
+            }
         }
         assert!(!has_temp_leftovers(dir.path()));
     }
@@ -245,7 +298,10 @@ fn per_file_folders_leave_ordinary_zip_files_alone() {
 #[test]
 fn unsupported_options_are_refused() {
     let dir = tempfile::tempdir().unwrap();
-    for format in [FileFormat::Age, FileFormat::Zip] {
+    for format in FileFormat::ALL
+        .into_iter()
+        .filter(|f| *f != FileFormat::Omerta)
+    {
         let mut signed = options(format);
         signed.signer = Some(identity(false));
         let mut keyfiles = options(format);
@@ -254,7 +310,12 @@ fn unsupported_options_are_refused() {
         }
         let mut recipients = recipient_options(Algorithm::default(), &[&identity(false)]);
         recipients.format = format;
-        for bad in [signed, keyfiles, recipients] {
+        let mut cipher = options(format);
+        cipher.compatCipher = Some(match format {
+            FileFormat::Age | FileFormat::SevenZ => CompatCipher::Aes128,
+            _ => CompatCipher::ChaCha20Poly1305,
+        });
+        for bad in [signed, keyfiles, recipients, cipher] {
             assert!(matches!(
                 Encryptor::new(&bad),
                 Err(Error::InvalidParameter(_))
@@ -264,8 +325,9 @@ fn unsupported_options_are_refused() {
     let mut compressed = options(FileFormat::Age);
     compressed.compress = true;
     assert!(Encryptor::new(&compressed).is_err());
-    // age has no folders.
+    // age and OpenPGP have no folders.
     assert!(encrypt(&options(FileFormat::Age), dir.path()).is_err());
+    assert!(encrypt(&options(FileFormat::Gpg), dir.path()).is_err());
 }
 
 #[test]
@@ -296,4 +358,123 @@ fn verify_and_signature_policy() {
         },
     );
     assert!(matches!(error, Err(Error::NotSigned)));
+}
+
+#[test]
+fn every_cipher_is_used_and_opens() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = dir.path().join("a.bin");
+    let data = pseudo_random(100_000, 4);
+    fs::write(&plain, &data).unwrap();
+    for format in [FileFormat::Zip, FileFormat::SevenZ, FileFormat::Gpg] {
+        for cipher in format.ciphers() {
+            let mut options = options(format);
+            options.compatCipher = Some(*cipher);
+            let sealed = dir.path().join(format!("{}.{format}", cipher.name()));
+            encrypt_path(
+                &plain,
+                Some(&sealed),
+                FolderMode::Container,
+                &options,
+                JobFlags::default(),
+            )
+            .unwrap();
+            let info = inspect_compat(&sealed).unwrap().unwrap();
+            let shown = info.algorithm.to_lowercase();
+            assert!(shown.starts_with(cipher.name()), "{shown}");
+            // Several formats use the archived name; ask for it.
+            let out = dir.path().join("out").join("a.bin");
+            decrypt(PASSWORD, &sealed, &out).unwrap();
+            assert_eq!(fs::read(&out).unwrap(), data);
+            fs::remove_file(&out).unwrap();
+        }
+    }
+}
+
+#[test]
+fn sevenz_with_plain_unsafe_or_no_encrypted_entries_is_rejected() {
+    use sevenz_rust2::encoder_options::AesEncoderOptions;
+    use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderConfiguration, EncoderMethod};
+    let dir = tempfile::tempdir().unwrap();
+    let aes = || vec![AesEncoderOptions::new(PASSWORD.into()).into()];
+    let plain = || vec![EncoderConfiguration::new(EncoderMethod::COPY)];
+    let cases = [
+        ("mixed.7z", aes(), "plain.txt", plain()),
+        ("escape.7z", aes(), "../evil.txt", aes()),
+        ("escape2.7z", aes(), "..\\evil.txt", aes()),
+        ("ordinary.7z", plain(), "plain.txt", plain()),
+    ];
+    for (archive, firstMethods, name, methods) in cases {
+        let path = dir.path().join(archive);
+        let mut writer = ArchiveWriter::create(&path).unwrap();
+        writer.set_encrypt_header(false);
+        writer.set_content_methods(firstMethods);
+        writer
+            .push_archive_entry(ArchiveEntry::new_file("ok.txt"), Some(&b"fine"[..]))
+            .unwrap();
+        writer.set_content_methods(methods);
+        writer
+            .push_archive_entry(ArchiveEntry::new_file(name), Some(&b"evil"[..]))
+            .unwrap();
+        writer.finish().unwrap();
+        let out = dir.path().join("out");
+        assert!(decrypt(PASSWORD, &path, &out).is_err(), "{archive}");
+        assert!(!out.exists());
+        // Only archives with something to decrypt are found in folders.
+        let found = plan_decrypt(&[dir.path().to_path_buf()], None).unwrap();
+        assert_eq!(found.len(), usize::from(archive != "ordinary.7z"));
+        fs::remove_file(&path).unwrap();
+    }
+    assert!(!dir.path().join("evil.txt").exists());
+}
+
+#[test]
+fn cancelling_is_not_reported_as_a_wrong_password() {
+    struct CancelAt(CancelToken);
+    impl omerta_core::ProgressSink for CancelAt {
+        fn on_progress(&self, _label: &str, processed: u64, _total: u64) {
+            if processed > 0 {
+                self.0.cancel();
+            }
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let plain = dir.path().join("a.bin");
+    fs::write(&plain, pseudo_random(3_000_000, 5)).unwrap();
+    for format in [FileFormat::Zip, FileFormat::SevenZ, FileFormat::Gpg] {
+        let sealed = dir.path().join(format!("a.bin.{format}"));
+        let encryptor = Encryptor::new(&options(format)).unwrap();
+        let cancel = CancelToken::new();
+        let request = omerta_core::EncryptRequest {
+            input: plain.clone(),
+            output: sealed.clone(),
+            isContainer: false,
+        };
+        let result = encryptor.encrypt(
+            &request,
+            JobFlags::default(),
+            &CancelAt(cancel.clone()),
+            &cancel,
+        );
+        assert!(matches!(result, Err(Error::Cancelled)), "{format}");
+        encrypt(&options(format), &plain).unwrap();
+
+        let decryptor = Decryptor::new(password_key(PASSWORD)).unwrap();
+        let cancel = CancelToken::new();
+        let request = omerta_core::DecryptRequest {
+            input: sealed,
+            output: dir.path().join("out.bin"),
+        };
+        let result = decryptor.decrypt(
+            &request,
+            JobFlags::default(),
+            &CancelAt(cancel.clone()),
+            &cancel,
+        );
+        assert!(
+            matches!(result, Err(Error::Cancelled)),
+            "{format}: {result:?}"
+        );
+        assert!(!has_temp_leftovers(dir.path()));
+    }
 }

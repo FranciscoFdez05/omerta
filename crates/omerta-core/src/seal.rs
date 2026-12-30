@@ -21,7 +21,7 @@ use x25519_dalek::{PublicKey as X25519Public, StaticSecret};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, NONCE_PREFIX_LEN};
-use crate::compat::FileFormat;
+use crate::compat::{CompatCipher, FileFormat};
 use crate::error::{Error, Result};
 use crate::format::{
     Compression, DEFAULT_CHUNK_LOG2, Header, MAX_CHUNK_LOG2, MAX_SLOTS, MIN_CHUNK_LOG2,
@@ -48,8 +48,11 @@ pub enum EncryptKey {
 #[derive(Clone)]
 pub struct EncryptOptions {
     /// File format to write. The formats of other programs only support a
-    /// password; the algorithm, KDF and chunk size are fixed by the format.
+    /// password, choose among their own ciphers with `compatCipher` and
+    /// ignore `algorithm`, the KDF and the chunk size.
     pub format: FileFormat,
+    /// Cipher for the formats of other programs; `None` is their default.
+    pub compatCipher: Option<CompatCipher>,
     pub algorithm: Algorithm,
     pub key: EncryptKey,
     pub chunkSizeLog2: u8,
@@ -66,6 +69,7 @@ impl EncryptOptions {
     pub fn new(key: EncryptKey) -> Self {
         Self {
             format: FileFormat::default(),
+            compatCipher: None,
             algorithm: Algorithm::default(),
             key,
             chunkSizeLog2: DEFAULT_CHUNK_LOG2,

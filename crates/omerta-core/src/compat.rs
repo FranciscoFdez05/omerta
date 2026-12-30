@@ -2,16 +2,25 @@
 //!
 //! An algorithm alone does not make files interchangeable: both programs
 //! must also agree on the container, the key derivation and the nonces.
-//! `.omerta` is only understood by Omerta, so two widely supported
+//! `.omerta` is only understood by Omerta, so four widely supported
 //! password-based formats are offered next to it:
 //!
 //! - **age** (age-encryption.org/v1): ChaCha20-Poly1305 + scrypt, one file
 //!   per output. Opened by age, rage and compatible apps.
-//! - **ZIP with AES-256** (WinZip AE-2): files and folders. Opened by 7-Zip,
+//! - **ZIP with AES** (WinZip AE-2): files and folders. Opened by 7-Zip,
 //!   WinRAR, WinZip, Keka and others.
+//! - **7z with AES-256**: files and folders, with hidden names. Opened by
+//!   7-Zip, WinRAR, Keka and others. It has checksums, not authentication.
+//! - **OpenPGP** (RFC 9580, password only): one file per output. Opened by
+//!   GnuPG, Kleopatra and others.
 //!
-//! Both are implemented by existing crates (`age`, `zip`).
+//! They are implemented by existing crates (`age`, `zip`, `sevenz-rust2`,
+//! `pgp`).
 
+mod openpgp;
+mod sevenz;
+
+use std::ffi::OsStr;
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
@@ -33,6 +42,9 @@ use crate::error::{Error, Result};
 use crate::fsops::{IO_BUFFER, WalkEntry, safe_relative_path, tar_path};
 use crate::progress::Tracker;
 use crate::stream::from_io;
+
+pub(crate) use openpgp::{gpg_decrypt, gpg_encrypt};
+pub(crate) use sevenz::{EncryptedSevenZ, sevenz_encrypt};
 
 /// scrypt cost of the age files we write, N = 2^18: the default of the
 /// reference implementation.
@@ -59,12 +71,22 @@ pub enum FileFormat {
     Omerta,
     /// age v1 with a passphrase.
     Age,
-    /// ZIP with WinZip AES-256 encryption.
+    /// ZIP with WinZip AES encryption.
     Zip,
+    /// 7z with AES-256, including the list of files.
+    SevenZ,
+    /// OpenPGP message with a password.
+    Gpg,
 }
 
 impl FileFormat {
-    pub const ALL: [FileFormat; 3] = [FileFormat::Omerta, FileFormat::Age, FileFormat::Zip];
+    pub const ALL: [FileFormat; 5] = [
+        FileFormat::Omerta,
+        FileFormat::Age,
+        FileFormat::Zip,
+        FileFormat::SevenZ,
+        FileFormat::Gpg,
+    ];
 
     /// Short machine name, used by the CLI and the GUI.
     pub fn name(self) -> &'static str {
@@ -77,7 +99,55 @@ impl FileFormat {
             FileFormat::Omerta => FILE_EXTENSION,
             FileFormat::Age => "age",
             FileFormat::Zip => "zip",
+            FileFormat::SevenZ => "7z",
+            FileFormat::Gpg => "gpg",
         }
+    }
+
+    /// Every extension used for the format, starting with ours.
+    pub(crate) fn extensions(self) -> &'static [&'static str] {
+        match self {
+            FileFormat::Omerta => &[FILE_EXTENSION],
+            FileFormat::Age => &["age"],
+            FileFormat::Zip => &["zip"],
+            FileFormat::SevenZ => &["7z"],
+            FileFormat::Gpg => &["gpg", "pgp", "asc"],
+        }
+    }
+
+    /// The format whose usual extension `path` has.
+    pub(crate) fn from_extension(path: &Path) -> Option<Self> {
+        let extension = path.extension()?;
+        FileFormat::ALL.into_iter().find(|format| {
+            format
+                .extensions()
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
+    }
+
+    /// Ciphers that can be chosen in the formats of other programs, the
+    /// default first. Empty for `.omerta`, which uses [`crate::Algorithm`].
+    pub fn ciphers(self) -> &'static [CompatCipher] {
+        use CompatCipher::*;
+        match self {
+            FileFormat::Omerta => &[],
+            FileFormat::Age => &[ChaCha20Poly1305],
+            FileFormat::Zip => &[Aes256, Aes192, Aes128],
+            FileFormat::SevenZ => &[Aes256],
+            FileFormat::Gpg => &[Aes256, Aes192, Aes128, Camellia256, Twofish256],
+        }
+    }
+
+    /// True if the format can hold a whole folder in one file.
+    pub fn holds_folders(self) -> bool {
+        !matches!(self, FileFormat::Age | FileFormat::Gpg)
+    }
+
+    /// False if the format only has checksums: they detect accidental
+    /// damage, but not someone who alters the file on purpose.
+    pub fn is_authenticated(self) -> bool {
+        self != FileFormat::SevenZ
     }
 
     pub fn display_name(self) -> &'static str {
@@ -85,6 +155,8 @@ impl FileFormat {
             FileFormat::Omerta => "Omerta v1",
             FileFormat::Age => "age v1",
             FileFormat::Zip => "ZIP (WinZip AES)",
+            FileFormat::SevenZ => "7z",
+            FileFormat::Gpg => "OpenPGP",
         }
     }
 
@@ -96,6 +168,10 @@ impl FileFormat {
             Some(FileFormat::Age)
         } else if start.starts_with(b"PK\x03\x04") || start.starts_with(b"PK\x05\x06") {
             Some(FileFormat::Zip)
+        } else if start.starts_with(sevenz::MAGIC) {
+            Some(FileFormat::SevenZ)
+        } else if openpgp::is_message_start(start) {
+            Some(FileFormat::Gpg)
         } else {
             None
         }
@@ -117,7 +193,49 @@ impl FromStr for FileFormat {
             .find(|format| format.name().eq_ignore_ascii_case(value.trim()))
             .ok_or_else(|| {
                 Error::InvalidParameter(format!(
-                    "unknown format '{value}' (expected one of: omerta, age, zip)"
+                    "unknown format '{value}' (expected one of: omerta, age, zip, 7z, gpg)"
+                ))
+            })
+    }
+}
+
+/// Cipher of the formats of other programs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CompatCipher {
+    Aes256,
+    Aes192,
+    Aes128,
+    Camellia256,
+    Twofish256,
+    ChaCha20Poly1305,
+}
+
+impl CompatCipher {
+    /// Short machine name, used by the CLI and the GUI.
+    pub fn name(self) -> &'static str {
+        match self {
+            CompatCipher::Aes256 => "aes-256",
+            CompatCipher::Aes192 => "aes-192",
+            CompatCipher::Aes128 => "aes-128",
+            CompatCipher::Camellia256 => "camellia-256",
+            CompatCipher::Twofish256 => "twofish-256",
+            CompatCipher::ChaCha20Poly1305 => "chacha20-poly1305",
+        }
+    }
+
+    /// Parse a cipher name, which must be available in `format`.
+    pub fn parse_for(format: FileFormat, value: &str) -> Result<Self> {
+        let ciphers = format.ciphers();
+        ciphers
+            .iter()
+            .copied()
+            .find(|cipher| cipher.name().eq_ignore_ascii_case(value.trim()))
+            .ok_or_else(|| {
+                let names: Vec<_> = ciphers.iter().map(|cipher| cipher.name()).collect();
+                Error::InvalidParameter(format!(
+                    "the {format} format does not support the algorithm '{value}' \
+                     (expected one of: {})",
+                    names.join(", ")
                 ))
             })
     }
@@ -133,18 +251,18 @@ pub fn detect_format(path: &Path) -> Result<Option<FileFormat>> {
     Ok(FileFormat::detect(&start))
 }
 
-/// What can be told about an age or ZIP file without its password.
+/// What can be told about a file of another program without its password.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompatInfo {
     pub format: FileFormat,
-    pub algorithm: &'static str,
+    pub algorithm: String,
     /// How the file is locked.
     pub key: &'static str,
-    /// Names inside a ZIP archive, which are not encrypted.
+    /// Names inside an archive, if they are not encrypted.
     pub entries: Vec<String>,
 }
 
-/// Describe an age or AES-encrypted ZIP file; `None` for any other file.
+/// Describe an encrypted age, ZIP, 7z or OpenPGP file; `None` for any other file.
 pub fn inspect_compat(path: &Path) -> Result<Option<CompatInfo>> {
     match detect_format(path)? {
         Some(FileFormat::Age) => {
@@ -152,7 +270,7 @@ pub fn inspect_compat(path: &Path) -> Result<Option<CompatInfo>> {
             let decryptor = age::Decryptor::new(ArmoredReader::new(file)).map_err(from_age)?;
             Ok(Some(CompatInfo {
                 format: FileFormat::Age,
-                algorithm: "ChaCha20-Poly1305",
+                algorithm: "ChaCha20-Poly1305".into(),
                 key: if decryptor.is_scrypt() {
                     "password (scrypt)"
                 } else {
@@ -163,39 +281,41 @@ pub fn inspect_compat(path: &Path) -> Result<Option<CompatInfo>> {
         }
         Some(FileFormat::Zip) => {
             let mut archive = open_zip(path)?;
-            if !zip_has_aes(&mut archive)? {
+            let Some(mode) = zip_aes_mode(&mut archive)? else {
                 return Ok(None);
-            }
+            };
             let entries = archive
                 .file_names_raw()
                 .map(|name| String::from_utf8_lossy(name).into_owned())
                 .collect();
             Ok(Some(CompatInfo {
                 format: FileFormat::Zip,
-                algorithm: "AES (CTR + HMAC-SHA1)",
+                algorithm: match mode {
+                    AesMode::Aes128 => "AES-128 (CTR + HMAC-SHA1)",
+                    AesMode::Aes192 => "AES-192 (CTR + HMAC-SHA1)",
+                    AesMode::Aes256 => "AES-256 (CTR + HMAC-SHA1)",
+                }
+                .into(),
                 key: "password (PBKDF2-HMAC-SHA1, 1000 iterations)",
                 entries,
             }))
         }
+        Some(FileFormat::SevenZ) => sevenz::inspect(path),
+        Some(FileFormat::Gpg) => openpgp::inspect(path).map(Some),
         _ => Ok(None),
     }
 }
 
-/// True for age and AES-encrypted ZIP files with their usual extension.
-/// Used when walking folders, where ordinary ZIP files must be left alone.
+/// True for encrypted files of other programs with their usual extension.
+/// Used when walking folders, where ordinary archives must be left alone.
 pub(crate) fn is_compat_file(path: &Path) -> bool {
-    let Some(extension) = path.extension() else {
-        return false;
-    };
-    let expected = [FileFormat::Age, FileFormat::Zip]
-        .into_iter()
-        .find(|f| extension.eq_ignore_ascii_case(f.extension()));
-    match expected {
+    match FileFormat::from_extension(path) {
         Some(FileFormat::Zip) => open_zip(path)
-            .and_then(|mut archive| zip_has_aes(&mut archive))
-            .unwrap_or(false),
+            .and_then(|mut archive| zip_aes_mode(&mut archive))
+            .is_ok_and(|mode| mode.is_some()),
+        Some(FileFormat::SevenZ) => sevenz::is_encrypted(path),
+        Some(FileFormat::Omerta) | None => false,
         Some(format) => detect_format(path).is_ok_and(|found| found == Some(format)),
-        None => false,
     }
 }
 
@@ -247,6 +367,16 @@ fn from_zip_write(error: ZipError) -> Error {
 fn copy_plain(
     reader: &mut impl Read,
     writer: &mut impl Write,
+    onRead: impl FnMut(usize) -> io::Result<()>,
+) -> Result<u64> {
+    copy_mapped(reader, writer, from_read, onRead)
+}
+
+/// [`copy_plain`] for readers that report failed decryption in another way.
+fn copy_mapped(
+    reader: &mut (impl Read + ?Sized),
+    writer: &mut (impl Write + ?Sized),
+    fromRead: impl Fn(io::Error) -> Error,
     mut onRead: impl FnMut(usize) -> io::Result<()>,
 ) -> Result<u64> {
     let mut buffer = Zeroizing::new(vec![0u8; IO_BUFFER]);
@@ -256,7 +386,7 @@ fn copy_plain(
             Ok(0) => return Ok(copied),
             Ok(count) => count,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(from_read(e)),
+            Err(e) => return Err(fromRead(e)),
         };
         writer.write_all(&buffer[..count]).map_err(from_io)?;
         copied += count as u64;
@@ -328,20 +458,21 @@ fn open_zip(path: &Path) -> Result<ZipFileArchive> {
     ZipArchive::new(BufReader::with_capacity(ZIP_READ_BUFFER, file)).map_err(from_zip)
 }
 
-fn is_aes(archive: &mut ZipFileArchive, index: usize) -> Result<bool> {
+fn aes_mode(archive: &mut ZipFileArchive, index: usize) -> Result<Option<AesMode>> {
     Ok(archive
         .get_aes_verification_key_and_salt(index)
         .map_err(from_zip)?
-        .is_some())
+        .map(|info| info.aes_mode))
 }
 
-fn zip_has_aes(archive: &mut ZipFileArchive) -> Result<bool> {
+/// AES mode of the first encrypted entry.
+fn zip_aes_mode(archive: &mut ZipFileArchive) -> Result<Option<AesMode>> {
     for index in 0..archive.len() {
-        if is_aes(archive, index)? {
-            return Ok(true);
+        if let Some(mode) = aes_mode(archive, index)? {
+            return Ok(Some(mode));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// Write files and folders under `root` as an encrypted ZIP archive.
@@ -350,9 +481,15 @@ pub(crate) fn zip_encrypt<W: Write + Seek>(
     root: &Path,
     entries: &[WalkEntry],
     password: &str,
+    cipher: CompatCipher,
     deflateLevel: Option<i64>,
     tracker: &mut Tracker<'_>,
 ) -> Result<W> {
+    let aesMode = match cipher {
+        CompatCipher::Aes128 => AesMode::Aes128,
+        CompatCipher::Aes192 => AesMode::Aes192,
+        _ => AesMode::Aes256,
+    };
     let mut writer = ZipWriter::new(output);
     for entry in entries {
         let source = root.join(&entry.relative);
@@ -374,7 +511,7 @@ pub(crate) fn zip_encrypt<W: Write + Seek>(
         };
         let options = options
             .large_file(metadata.len() >= ZIP64_THRESHOLD)
-            .with_aes_encryption(AesMode::Aes256, password);
+            .with_aes_encryption(aesMode, password);
         writer.start_file(name, options).map_err(from_zip_write)?;
         let mut reader = crate::progress::ProgressReader {
             inner: BufReader::with_capacity(IO_BUFFER, file).take(metadata.len()),
@@ -404,14 +541,47 @@ fn entry_options(metadata: &fs::Metadata) -> Result<FullFileOptions<'static, 'st
     }
 }
 
-/// Where the contents of a ZIP archive go.
-pub(crate) enum ZipTarget<'a> {
+/// Where the contents of an archive go.
+pub(crate) enum ArchiveTarget<'a> {
     /// The archive holds exactly this one file.
     File(&'a Path),
     /// A folder that receives the whole tree.
     Folder(&'a Path),
     /// Only authenticate the contents.
     Nowhere,
+}
+
+impl ArchiveTarget<'_> {
+    /// Path for an entry, or `None` to discard its contents.
+    fn path_for(&self, name: &str) -> Result<Option<PathBuf>> {
+        Ok(match self {
+            ArchiveTarget::File(path) => Some(path.to_path_buf()),
+            ArchiveTarget::Folder(root) => Some(root.join(entry_path(name)?)),
+            ArchiveTarget::Nowhere => None,
+        })
+    }
+}
+
+/// Create the file for an entry; without a destination, discard its contents.
+fn create_entry(destination: Option<&Path>) -> Result<Box<dyn Write>> {
+    let Some(path) = destination else {
+        return Ok(Box::new(io::sink()));
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| Error::io_path(parent, e))?;
+    }
+    let file = File::options()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| Error::io_path(path, e))?;
+    Ok(Box::new(BufWriter::with_capacity(IO_BUFFER, file)))
+}
+
+/// True if the only entry of an archive is called like the archive itself
+/// without its extension, or like the requested output.
+fn is_named_after(name: &OsStr, input: &Path, output: &Path) -> bool {
+    input.file_stem() == Some(name) || output.file_name() == Some(name)
 }
 
 /// An encrypted ZIP archive opened for reading.
@@ -425,7 +595,7 @@ impl EncryptedZip {
         if archive.has_duplicate_names() {
             return Err(Error::MalformedHeader("duplicate names in the ZIP archive"));
         }
-        if !zip_has_aes(&mut archive)? {
+        if zip_aes_mode(&mut archive)?.is_none() {
             return Err(Error::InvalidParameter(
                 "this ZIP file is not encrypted with AES".into(),
             ));
@@ -433,8 +603,7 @@ impl EncryptedZip {
         Ok(Self { archive })
     }
 
-    /// True if the archive holds just one file, called like the archive
-    /// itself without `.zip` or like the requested output.
+    /// True if the archive holds just one file, to be decrypted as such.
     pub fn is_single_file(&self, input: &Path, output: &Path) -> bool {
         if self.archive.len() != 1 {
             return false;
@@ -442,8 +611,7 @@ impl EncryptedZip {
         let Some(Ok(name)) = self.archive.name_for_index(0) else {
             return false;
         };
-        let matches = |other: Option<&std::ffi::OsStr>| other.is_some_and(|o| o == &*name);
-        matches(input.file_stem()) || matches(output.file_name())
+        is_named_after(OsStr::new(&*name), input, output)
     }
 
     /// Decrypt every entry. ZIP authenticates each file on its own, so
@@ -452,13 +620,13 @@ impl EncryptedZip {
     pub fn extract(
         &mut self,
         password: &str,
-        target: ZipTarget<'_>,
+        target: ArchiveTarget<'_>,
         warnings: &mut Vec<String>,
         tracker: &mut Tracker<'_>,
     ) -> Result<u64> {
         let mut extracted = 0u64;
         for index in 0..self.archive.len() {
-            let encrypted = is_aes(&mut self.archive, index)?;
+            let encrypted = aes_mode(&mut self.archive, index)?.is_some();
             let (name, isDir, isSymlink, size, compressed) = {
                 let entry = self.archive.by_index_raw(index).map_err(from_zip)?;
                 (
@@ -473,11 +641,7 @@ impl EncryptedZip {
                 warnings.push(format!("skipped archive entry '{name}': symbolic link"));
                 continue;
             }
-            let destination = match &target {
-                ZipTarget::File(path) => Some(path.to_path_buf()),
-                ZipTarget::Folder(root) => Some(root.join(entry_path(&name)?)),
-                ZipTarget::Nowhere => None,
-            };
+            let destination = target.path_for(&name)?;
             if isDir {
                 if let Some(path) = &destination {
                     fs::create_dir_all(path).map_err(|e| Error::io_path(path, e))?;
@@ -490,20 +654,7 @@ impl EncryptedZip {
                     "'{name}' is not encrypted with AES inside the ZIP file"
                 )));
             }
-            let mut output: Box<dyn Write> = match &destination {
-                Some(path) => {
-                    if let Some(parent) = path.parent() {
-                        fs::create_dir_all(parent).map_err(|e| Error::io_path(parent, e))?;
-                    }
-                    let file = File::options()
-                        .write(true)
-                        .create_new(true)
-                        .open(path)
-                        .map_err(|e| Error::io_path(path, e))?;
-                    Box::new(BufWriter::with_capacity(IO_BUFFER, file))
-                }
-                None => Box::new(io::sink()),
-            };
+            let mut output = create_entry(destination.as_deref())?;
             if encrypted {
                 let mut entry = self
                     .archive
@@ -526,7 +677,7 @@ impl EncryptedZip {
     }
 }
 
-/// ZIP names use `/`, but some programs write `\`.
+/// Archive names use `/`, but some programs write `\`.
 fn entry_path(name: &str) -> Result<PathBuf> {
     safe_relative_path(Path::new(&name.replace('\\', "/")))
 }

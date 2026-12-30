@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 use omerta_core::fsops::{Decryptor, Encryptor};
 use omerta_core::seal::EncryptKey;
 use omerta_core::{
-    Algorithm, CancelToken, DecryptKey, EncryptOptions, Error, FolderMode, JobFlags, KdfParams,
-    OutputInfo, PayloadKind, ProgressSink, plan_decrypt, plan_encrypt, run_batch, verify_path,
+    Algorithm, CancelToken, CompatCipher, DecryptKey, EncryptOptions, Error, FileFormat,
+    FolderMode, JobFlags, KdfParams, OutputInfo, PayloadKind, ProgressSink, plan_decrypt,
+    plan_encrypt, run_batch, verify_path,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -86,8 +87,9 @@ pub struct JobSpec {
     paths: Vec<PathBuf>,
     outputDir: Option<PathBuf>,
     mode: String,
-    /// "omerta", "age" or "zip".
+    /// "omerta", "zip", "7z", "gpg" or "age".
     format: String,
+    /// One of the algorithms of `format`.
     algorithm: String,
     kdf: String,
     password: Option<String>,
@@ -387,7 +389,11 @@ fn run_job(
                             bytesOut: 0,
                             payloadKind: info.header.map_or(PayloadKind::File, |h| h.payloadKind),
                             signer: info.signer,
-                            warnings: Vec::new(),
+                            warnings: if info.format.is_authenticated() {
+                                Vec::new()
+                            } else {
+                                vec!["checksums match, but this format cannot detect deliberate changes".into()]
+                            },
                         }
                     })
                 } else {
@@ -425,7 +431,7 @@ fn run_job(
 }
 
 fn encrypt_options(app: &AppHandle, spec: &mut JobSpec) -> Result<EncryptOptions, UiError> {
-    let algorithm: Algorithm = spec.algorithm.parse()?;
+    let format: FileFormat = spec.format.parse()?;
     let kdf = KdfParams::parse(&spec.kdf)?;
     let key = match spec.mode.as_str() {
         "asym" => {
@@ -452,8 +458,12 @@ fn encrypt_options(app: &AppHandle, spec: &mut JobSpec) -> Result<EncryptOptions
         }
     };
     let mut options = EncryptOptions::new(key);
-    options.format = spec.format.parse()?;
-    options.algorithm = algorithm;
+    options.format = format;
+    if format == FileFormat::Omerta {
+        options.algorithm = spec.algorithm.parse::<Algorithm>()?;
+    } else {
+        options.compatCipher = Some(CompatCipher::parse_for(format, &spec.algorithm)?);
+    }
     if let Some(level) = spec.compressionLevel {
         options.compress = true;
         options.compressionLevel = level;
@@ -490,7 +500,6 @@ fn decrypt_key(app: &AppHandle, spec: &mut JobSpec) -> Result<DecryptKey, UiErro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omerta_core::FileFormat;
 
     /// The frontend sends exactly this shape (see `JobSpec` in src/api.ts).
     #[test]
@@ -501,7 +510,7 @@ mod tests {
             "outputDir": null,
             "mode": "sym",
             "format": "zip",
-            "algorithm": "cascade",
+            "algorithm": "aes-192",
             "kdf": "argon2id",
             "password": "pw",
             "keyfiles": [],
@@ -521,6 +530,10 @@ mod tests {
         assert_eq!(spec.action, "encrypt");
         assert_eq!(spec.folderMode, "perFile");
         assert_eq!(spec.format.parse::<FileFormat>().unwrap(), FileFormat::Zip);
+        assert_eq!(
+            CompatCipher::parse_for(FileFormat::Zip, &spec.algorithm).unwrap(),
+            CompatCipher::Aes192
+        );
         assert_eq!(spec.password.as_deref(), Some("pw"));
         assert_eq!(spec.compressionLevel, Some(3));
     }

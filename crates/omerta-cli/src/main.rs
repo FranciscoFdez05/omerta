@@ -17,9 +17,10 @@ use clap::Parser;
 use omerta_core::fsops::{Decryptor, Encryptor};
 use omerta_core::seal::EncryptKey;
 use omerta_core::{
-    Algorithm, CancelToken, CompatInfo, DecryptKey, EncryptOptions, Error, FileFormat, FolderMode,
-    Header, JobFlags, KdfParams, OutputInfo, PayloadKind, PublicKeyBundle, SecretKeyBundle,
-    inspect_compat, inspect_path, plan_decrypt, plan_encrypt, run_batch, shred, verify_path,
+    Algorithm, CancelToken, CompatCipher, CompatInfo, DecryptKey, EncryptOptions, Error,
+    FileFormat, FolderMode, Header, JobFlags, KdfParams, OutputInfo, PayloadKind, PublicKeyBundle,
+    SecretKeyBundle, inspect_compat, inspect_path, plan_decrypt, plan_encrypt, run_batch, shred,
+    verify_path,
 };
 
 use args::{Cli, Command, DecryptArgs, EncryptArgs, InspectArgs, KeygenArgs, ModeArg, VerifyArgs};
@@ -276,14 +277,18 @@ fn cmd_encrypt(args: &EncryptArgs, quiet: bool, cancel: &CancelToken) -> CliResu
         .format
         .parse()
         .map_err(|e: Error| CliError::usage(e.to_string()))?;
-    if format != FileFormat::Omerta && (args.algo.is_some() || args.kdf.is_some()) {
+    if format != FileFormat::Omerta && args.kdf.is_some() {
         return Err(CliError::usage(format!(
-            "--algo and --kdf cannot be changed in the {format} format"
+            "--kdf cannot be changed in the {format} format"
         )));
     }
-    let algorithm = match &args.algo {
-        Some(name) => parse_algorithm(name)?,
-        None => Algorithm::default(),
+    let (algorithm, compatCipher) = match &args.algo {
+        Some(name) if format == FileFormat::Omerta => (parse_algorithm(name)?, None),
+        Some(name) => (
+            Algorithm::default(),
+            Some(CompatCipher::parse_for(format, name)?),
+        ),
+        None => (Algorithm::default(), None),
     };
     let kdf = parse_kdf(args.kdf.as_deref().unwrap_or("argon2id"))?;
     let mode = match args.mode {
@@ -350,6 +355,7 @@ fn cmd_encrypt(args: &EncryptArgs, quiet: bool, cancel: &CancelToken) -> CliResu
     let mut options = EncryptOptions::new(key);
     options.format = format;
     options.algorithm = algorithm;
+    options.compatCipher = compatCipher;
     options.chunkSizeLog2 = args.chunkLog2;
     options.compress = args.compress;
     options.compressionLevel = args.compressLevel;
@@ -525,7 +531,7 @@ fn decrypt_stream(
         let temp = output.with_file_name(format!(".omerta-tmp-stdin-{}", std::process::id()));
         let result = (|| -> CliResult {
             let file = fs::File::create(&temp)?;
-            decryptor.decrypt_stream(BufReader::new(io::stdin().lock()), BufWriter::new(&file))?;
+            decryptor.decrypt_stream(BufReader::new(io::stdin()), BufWriter::new(&file))?;
             file.sync_all()?;
             fs::rename(&temp, output)?;
             Ok(())
@@ -546,7 +552,7 @@ authenticated; a failure exit code means the output must be discarded"
     );
     let stdout = BufWriter::new(io::stdout().lock());
     if fromStdin {
-        decryptor.decrypt_stream(BufReader::new(io::stdin().lock()), stdout)?;
+        decryptor.decrypt_stream(BufReader::new(io::stdin()), stdout)?;
     } else {
         let path = &args.paths[0];
         let file = fs::File::open(path).map_err(|e| Error::IoPath {
@@ -755,6 +761,9 @@ fn cmd_verify(args: &VerifyArgs, quiet: bool, cancel: &CancelToken) -> CliResult
         let status = match (info.payloadAuthenticated, info.signatureVerified) {
             (true, true) => "OK (payload authenticated, signature valid)",
             (true, false) => "OK (payload authenticated)",
+            (false, false) if decryptor.is_some() => {
+                "OK (checksums match; this format cannot detect deliberate changes)"
+            }
             (false, true) => "OK (signature valid; payload not decrypted)",
             (false, false) => "STRUCTURE OK (unsigned; provide a key for a full check)",
         };

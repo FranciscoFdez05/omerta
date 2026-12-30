@@ -82,7 +82,16 @@ Al descifrar, la salida también es temporal hasta que se autentica todo el cont
 
 ### Formatos de otros programas
 
-`compat.rs` escribe y lee age v1 y ZIP con AES-256 (WinZip AE-2) mediante los crates `age` y `zip`. Al descifrar, el formato se reconoce por el contenido. Solo admiten contraseña, y el algoritmo y el KDF los fija cada formato.
+`compat.rs` y los módulos de `compat/` escriben y leen estos formatos mediante crates existentes. Al descifrar, el formato se reconoce por el contenido. Solo admiten contraseña y el KDF lo fija cada formato.
+
+| Formato | Crate | `--algo` (el primero, por defecto) | Integridad | Carpetas |
+|---|---|---|---|---|
+| `zip` (WinZip AE-2) | `zip` | `aes-256`, `aes-192`, `aes-128` | HMAC-SHA1 por archivo | Sí |
+| `7z` | `sevenz-rust2` | `aes-256` | Solo CRC-32 | Sí |
+| `gpg` (OpenPGP) | `pgp` | `aes-256`, `aes-192`, `aes-128`, `camellia-256`, `twofish-256` | MDC con SHA-1 | No |
+| `age` | `age` | `chacha20-poly1305` | Poly1305 por bloque | No |
+
+Al leer se aceptan además otras variantes, como 7z con los nombres a la vista, OpenPGP en texto (`.asc`) o el cifrado OCB de GnuPG. No se aceptan archivos sin cifrar dentro de un ZIP o 7z, ni mensajes OpenPGP sin protección de integridad.
 
 ### Derivación de clave
 
@@ -97,7 +106,7 @@ Los límites se aplican también al leer, para que un archivo malicioso no agote
 
 - `informe.pdf` da `informe.pdf.omerta`, y la carpeta `Fotos` da `Fotos.omerta`.
 - Al descifrar se quita `.omerta`. Si el archivo no tiene esa extensión, se añade `.decrypted`.
-- Al descifrar o verificar una carpeta, se buscan dentro todos los archivos `.omerta`, `.age` y `.zip` cifrados con AES.
+- Al descifrar o verificar una carpeta, se buscan dentro todos los archivos `.omerta` y los cifrados `.zip`, `.7z`, `.gpg`, `.pgp`, `.asc` y `.age`.
 - En modo archivo por archivo se omiten los que ya son `.omerta`.
 - Los enlaces simbólicos y los archivos especiales se omiten. En modo contenedor se muestra un aviso.
 - Al extraer un contenedor se rechazan las rutas absolutas, `..` y, en Windows, los nombres con `:` o terminados en punto o espacio.
@@ -129,8 +138,8 @@ Se piden en la terminal sin mostrarlas. Para scripts, `encrypt`, `decrypt`, `key
 | Opción | Función | Por defecto |
 |---|---|---|
 | `--mode sym\|asym` | Contraseña o claves públicas | Según `--recipient` |
-| `--format` | `omerta`, `age` o `zip` | `omerta` |
-| `--algo` | Algoritmo, solo con el formato `omerta` | `xchacha20-poly1305` |
+| `--format` | `omerta`, `zip`, `7z`, `gpg` o `age` | `omerta` |
+| `--algo` | Algoritmo, entre los del formato elegido | `xchacha20-poly1305` |
 | `-r`, `--recipient` | Clave pública de un destinatario; se puede repetir, hasta 64 | |
 | `-k`, `--keyfile` | Keyfile; se puede repetir | |
 | `--kdf` | KDF y parámetros | `argon2id` |
@@ -235,7 +244,9 @@ La estructura de los datos está en `crates/omerta-desktop/src/api.ts` y debe co
 |---|---|
 | `.omerta` | Archivo o carpeta cifrados |
 | `.age` | Archivo cifrado con contraseña en formato age |
-| `.zip` | Archivo o carpeta en ZIP con AES-256 |
+| `.zip` | Archivo o carpeta en ZIP con AES |
+| `.7z` | Archivo o carpeta en 7z con AES-256 y los nombres cifrados |
+| `.gpg` | Archivo cifrado con contraseña en formato OpenPGP |
 | `.omerta-pub` | Clave pública: X25519, Ed25519 y, si es híbrida, ML-KEM-768 |
 | `.omerta-key` | Clave privada, cifrada con contraseña |
 

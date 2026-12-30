@@ -82,7 +82,16 @@ When decrypting, the output is also temporary until all the content has been aut
 
 ### Formats of other programs
 
-`compat.rs` writes and reads age v1 and AES-256 ZIP (WinZip AE-2) through the `age` and `zip` crates. When decrypting, the format is recognized by its contents. They only support a password, and each format fixes its algorithm and KDF.
+`compat.rs` and the modules in `compat/` write and read these formats through existing crates. When decrypting, the format is recognized by its contents. They only support a password, and each format fixes its KDF.
+
+| Format | Crate | `--algo` (the first is the default) | Integrity | Folders |
+|---|---|---|---|---|
+| `zip` (WinZip AE-2) | `zip` | `aes-256`, `aes-192`, `aes-128` | HMAC-SHA1 per file | Yes |
+| `7z` | `sevenz-rust2` | `aes-256` | CRC-32 only | Yes |
+| `gpg` (OpenPGP) | `pgp` | `aes-256`, `aes-192`, `aes-128`, `camellia-256`, `twofish-256` | SHA-1 MDC | No |
+| `age` | `age` | `chacha20-poly1305` | Poly1305 per chunk | No |
+
+Other variants are accepted when reading, such as 7z with visible names, armored OpenPGP (`.asc`) or GnuPG's OCB encryption. Unencrypted files inside a ZIP or 7z, and OpenPGP messages without integrity protection, are refused.
 
 ### Key derivation
 
@@ -97,7 +106,7 @@ The limits also apply when reading, so that a malicious file cannot exhaust the 
 
 - `report.pdf` becomes `report.pdf.omerta`, and the `Photos` folder becomes `Photos.omerta`.
 - Decrypting removes `.omerta`. If the file does not have that extension, `.decrypted` is added.
-- When decrypting or verifying a folder, every `.omerta`, `.age` and AES-encrypted `.zip` file inside it is found.
+- When decrypting or verifying a folder, every `.omerta` file and every encrypted `.zip`, `.7z`, `.gpg`, `.pgp`, `.asc` and `.age` file inside it is found.
 - File-by-file mode skips files that are already `.omerta`.
 - Symbolic links and special files are skipped. Container mode shows a warning.
 - Extracting a container rejects absolute paths, `..` and, on Windows, names that contain `:` or end in a dot or a space.
@@ -129,8 +138,8 @@ They are asked for in the terminal without echo. For scripts, `encrypt`, `decryp
 | Option | Purpose | Default |
 |---|---|---|
 | `--mode sym\|asym` | Password or public keys | Depends on `--recipient` |
-| `--format` | `omerta`, `age` or `zip` | `omerta` |
-| `--algo` | Algorithm, only with the `omerta` format | `xchacha20-poly1305` |
+| `--format` | `omerta`, `zip`, `7z`, `gpg` or `age` | `omerta` |
+| `--algo` | Algorithm, among those of the chosen format | `xchacha20-poly1305` |
 | `-r`, `--recipient` | A recipient's public key; repeatable, up to 64 | |
 | `-k`, `--keyfile` | Keyfile; repeatable | |
 | `--kdf` | KDF and parameters | `argon2id` |
@@ -235,7 +244,9 @@ The data structures are in `crates/omerta-desktop/src/api.ts` and must match tho
 |---|---|
 | `.omerta` | Encrypted file or folder |
 | `.age` | Password-encrypted file in the age format |
-| `.zip` | File or folder in an AES-256 ZIP |
+| `.zip` | File or folder in an AES ZIP |
+| `.7z` | File or folder in an AES-256 7z with encrypted names |
+| `.gpg` | Password-encrypted file in the OpenPGP format |
 | `.omerta-pub` | Public key: X25519, Ed25519 and, if hybrid, ML-KEM-768 |
 | `.omerta-key` | Private key, encrypted with a password |
 

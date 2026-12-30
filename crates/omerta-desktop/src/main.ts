@@ -44,6 +44,7 @@ const state = {
   outputDir: null as string | null,
   keys: [] as KeyEntry[],
   jobs: new Map<number, Job>(),
+  algorithms: {} as Partial<Record<Format, string>>,
 };
 
 // --------------------------------------------------------------- helpers
@@ -152,21 +153,74 @@ function setMode(mode: Mode): void {
   document.body.dataset.mode = mode;
 }
 
+/** Algorithms of each format, the default first. The names are those of omerta-core. */
+const ALGORITHMS: Record<Format, [value: string, label: string][]> = {
+  omerta: [
+    ["xchacha20-poly1305", "XChaCha20-Poly1305"],
+    ["aes-256-gcm", "AES-256-GCM"],
+    ["aes-256-gcm-siv", "AES-256-GCM-SIV"],
+    ["chacha20-poly1305", "ChaCha20-Poly1305"],
+    ["serpent-256-eax", "Serpent-256-EAX"],
+    ["cascade", "AES-256-GCM + XChaCha20-Poly1305"],
+    ["triple-cascade", "AES-256 + Serpent-256 + XChaCha20"],
+  ],
+  zip: [
+    ["aes-256", "AES-256"],
+    ["aes-192", "AES-192"],
+    ["aes-128", "AES-128"],
+  ],
+  "7z": [["aes-256", "AES-256"]],
+  gpg: [
+    ["aes-256", "AES-256"],
+    ["aes-192", "AES-192"],
+    ["aes-128", "AES-128"],
+    ["camellia-256", "Camellia-256"],
+    ["twofish-256", "Twofish-256"],
+  ],
+  age: [["chacha20-poly1305", "ChaCha20-Poly1305"]],
+};
+
+const FORMAT_HINTS = {
+  omerta: null,
+  zip: "formatZipHint",
+  "7z": "format7zHint",
+  gpg: "formatGpgHint",
+  age: "formatAgeHint",
+} as const;
+
+/** Offer the algorithms of the format, keeping the last one chosen for it. */
+function renderAlgorithms(format: Format): void {
+  const select = byId<HTMLSelectElement>("algorithm");
+  if (select.dataset.format === format) return;
+  select.dataset.format = format;
+  select.replaceChildren(
+    ...ALGORITHMS[format].map(([value, label]) => {
+      const option = element("option", undefined, label);
+      option.value = value;
+      return option;
+    }),
+  );
+  select.value = state.algorithms[format] ?? ALGORITHMS[format][0][0];
+  select.disabled = ALGORITHMS[format].length === 1;
+}
+
 /** Formats of other programs only support a password. */
 function applyFormat(): void {
   const format = selectedFormat();
   document.body.dataset.format = format;
   if (state.action === "encrypt" && format !== "omerta") setMode("sym");
+  renderAlgorithms(format);
   const hint = byId("formatHint");
-  hint.classList.toggle("hidden", format === "omerta");
-  hint.textContent = format === "zip" ? t("formatZipHint") : format === "age" ? t("formatAgeHint") : "";
+  const hintKey = FORMAT_HINTS[format];
+  hint.classList.toggle("hidden", hintKey === null);
+  hint.textContent = hintKey ? t(hintKey) : "";
 }
 
 function selectedFormat(): Format {
   return byId<HTMLSelectElement>("format").value as Format;
 }
 
-const isEncryptedName = (path: string): boolean => /\.(omerta|age)$/i.test(path);
+const isEncryptedName = (path: string): boolean => /\.(omerta|age|gpg|pgp)$/i.test(path);
 
 // ------------------------------------------------------------ selection
 
@@ -183,7 +237,7 @@ async function suggestModeFromSelection(): Promise<void> {
   if (state.action === "encrypt") return;
   const first = state.selection.find((p) => p.toLowerCase().endsWith(".omerta"));
   if (!first) {
-    if (state.selection.some((p) => /\.(age|zip)$/i.test(p))) setMode("sym");
+    if (state.selection.some((p) => /\.(age|zip|7z|gpg|pgp|asc)$/i.test(p))) setMode("sym");
     return;
   }
   try {
@@ -232,6 +286,9 @@ function renderKeyfiles(): void {
 
 function setupSelection(): void {
   byId("format").addEventListener("change", applyFormat);
+  byId("algorithm").addEventListener("change", () => {
+    state.algorithms[selectedFormat()] = byId<HTMLSelectElement>("algorithm").value;
+  });
   byId("addFiles").addEventListener("click", async () => {
     const picked = await open({ multiple: true, directory: false });
     if (picked) addPaths(Array.isArray(picked) ? picked : [picked]);
@@ -587,7 +644,7 @@ function collectSpec(): JobSpec | null {
     identity: null,
     identityPassword: null,
     signer: null,
-    folderMode: format === "age" || value("folderMode") === "perFile" ? "perFile" : "container",
+    folderMode: format === "age" || format === "gpg" || value("folderMode") === "perFile" ? "perFile" : "container",
     compressionLevel: format === "age" ? null : Number(value("compression")) || null,
     shred: state.action === "encrypt" && checked("shred"),
     force: checked("force"),

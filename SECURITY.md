@@ -86,21 +86,32 @@ computer while you use Omertà:
   you need to know who made it. Signatures are encrypt-then-sign: they prove
   who produced the ciphertext, not who wrote the plaintext.
 
-## age and ZIP outputs
+## Outputs for other programs
 
-`--format age` and `--format zip` exist so that other programs can open the
+`--format age`, `gpg`, `zip` and `7z` exist so that other programs can open the
 files. They only support a password, and the guarantees above change:
 
 - **age**: scrypt (N = 2^18) and authenticated ChaCha20-Poly1305 in chunks.
   Tampering and truncation are detected.
-- **ZIP (WinZip AE-2, AES-256)** is weaker. The key comes from PBKDF2 with only
+- **OpenPGP (`gpg`)**: the key comes from iterated SHA-256 at the highest cost
+  of the format, which GPUs still try far faster than Argon2id or scrypt: use a
+  long password. The data uses CFB mode with an encrypted SHA-1 digest (MDC), so
+  tampering and truncation are detected. AES-256 is the default. Files without
+  integrity protection are refused. Signatures inside files made by other
+  programs are not checked; Omertà warns about them.
+- **7z (AES-256)** encrypts the names of the files too, and derives the key with
+  2^19 rounds of SHA-256. It has **no authentication**: CBC mode and CRC-32
+  checksums detect a wrong password and accidental damage, but someone able to
+  modify the file could alter it without being detected. `verify` says so. Files
+  that are not encrypted inside the archive are refused.
+- **ZIP (WinZip AE-2, AES)** is weaker. The key comes from PBKDF2 with only
   1000 iterations, so passwords can be guessed far faster than with Argon2id:
   use a long random one. File names, sizes and dates are not encrypted. Each
   file is authenticated on its own (80-bit HMAC-SHA1), but the list of files is
   not: someone could remove, rename or empty files without being detected.
   Omertà refuses non-empty entries that are not encrypted with AES.
 
-Neither can satisfy `--signer` or `--require-signature`.
+None of them can satisfy `--signer` or `--require-signature`.
 
 ## Secure deletion (`--shred`) and SSDs
 

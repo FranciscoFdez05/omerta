@@ -12,7 +12,7 @@ use rayon::prelude::*;
 use zeroize::Zeroizing;
 
 use crate::FILE_EXTENSION;
-use crate::compat::{self, EncryptedZip, FileFormat, ZipTarget};
+use crate::compat::{self, ArchiveTarget, CompatCipher, EncryptedSevenZ, EncryptedZip, FileFormat};
 use crate::error::{Error, Result};
 use crate::format::{Compression, Header, PayloadKind};
 use crate::progress::{CancelToken, NoProgress, ProgressReader, ProgressSink, Tracker};
@@ -86,15 +86,12 @@ pub fn encrypt_output_for(input: &Path, format: FileFormat) -> PathBuf {
     input.with_file_name(name)
 }
 
-/// `report.pdf.omerta` -> `report.pdf`, and the same for `.age` and `.zip`;
-/// other names get `.decrypted`.
+/// `report.pdf.omerta` -> `report.pdf`, and the same for the extensions
+/// of the other formats; other names get `.decrypted`.
 pub fn default_decrypt_output(input: &Path) -> PathBuf {
-    let hasExtension = input.extension().is_some_and(|e| {
-        FileFormat::ALL
-            .iter()
-            .any(|f| e.eq_ignore_ascii_case(f.extension()))
-    });
-    if hasExtension && let Some(stem) = input.file_stem().filter(|s| !s.is_empty()) {
+    if FileFormat::from_extension(input).is_some()
+        && let Some(stem) = input.file_stem().filter(|s| !s.is_empty())
+    {
         return input.with_file_name(stem);
     }
     let mut name = input
@@ -170,7 +167,7 @@ pub fn plan_encrypt(
 }
 
 /// Expand user inputs into decryption requests. Folders are searched
-/// recursively for `.omerta`, `.age` and AES-encrypted `.zip` files.
+/// recursively for `.omerta` files and encrypted files of other programs.
 pub fn plan_decrypt(inputs: &[PathBuf], output: Option<&Path>) -> Result<Vec<DecryptRequest>> {
     let mut requests = Vec::new();
     let multiple = inputs.len() > 1;
@@ -304,7 +301,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 pub(crate) struct WalkEntry {
     pub relative: PathBuf,
     pub isDir: bool,
-    size: u64,
+    pub size: u64,
 }
 
 /// Depth-first walk. Symlinks and special files are skipped (with a warning)
@@ -412,8 +409,9 @@ enum EncryptorKind {
 struct CompatSealer {
     format: FileFormat,
     password: Zeroizing<String>,
-    /// Deflate level for ZIP; `None` stores the data as it is.
-    deflateLevel: Option<i64>,
+    cipher: CompatCipher,
+    /// Compression level, 1 to 9; `None` stores the data as it is.
+    level: Option<u32>,
     verifyAfterEncrypt: bool,
 }
 
@@ -443,12 +441,18 @@ impl CompatSealer {
         if password.is_empty() {
             return Err(Error::InvalidParameter("a password is required".into()));
         }
+        let ciphers = format.ciphers();
+        let cipher = options.compatCipher.unwrap_or(ciphers[0]);
+        if !ciphers.contains(&cipher) {
+            return unsupported(cipher.name());
+        }
         Ok(Self {
             format,
             password: password.clone(),
-            deflateLevel: options
+            cipher,
+            level: options
                 .compress
-                .then(|| i64::from(options.compressionLevel.clamp(1, 9))),
+                .then(|| options.compressionLevel.clamp(1, 9) as u32),
             verifyAfterEncrypt: options.verifyAfterEncrypt,
         })
     }
@@ -465,11 +469,11 @@ impl CompatSealer {
         let mut entries = Vec::new();
         // Archive names are relative to this folder.
         let root = if request.isContainer {
-            if self.format == FileFormat::Age {
-                return Err(Error::InvalidParameter(
-                    "the age format holds a single file: encrypt folders file by file or use zip"
-                        .into(),
-                ));
+            if !self.format.holds_folders() {
+                return Err(Error::InvalidParameter(format!(
+                    "the {} format holds a single file: encrypt folders file by file or use zip or 7z",
+                    self.format
+                )));
             }
             walk(input, Path::new(""), &mut entries, &mut warnings)?;
             ensure_outside(&request.output, input)?;
@@ -487,22 +491,32 @@ impl CompatSealer {
         let temp = TempOutput::new_for(&request.output, false)?;
         let mut tracker = Tracker::new(sink, cancel, label_of(input), total);
         let writer = BufWriter::with_capacity(IO_BUFFER, temp.create_file()?);
-        let writer = if self.format == FileFormat::Zip {
-            compat::zip_encrypt(
+        let writer = match self.format {
+            FileFormat::Zip => compat::zip_encrypt(
                 writer,
                 &root,
                 &entries,
                 &self.password,
-                self.deflateLevel,
+                self.cipher,
+                self.level.map(i64::from),
                 &mut tracker,
-            )?
-        } else {
-            let source = File::open(input).map_err(|e| Error::io_path(input, e))?;
-            let mut reader = ProgressReader {
-                inner: BufReader::with_capacity(IO_BUFFER, source),
-                tracker: &mut tracker,
-            };
-            compat::age_encrypt(&mut reader, writer, &self.password)?
+            )?,
+            FileFormat::SevenZ => compat::sevenz_encrypt(
+                writer,
+                &root,
+                &entries,
+                &self.password,
+                self.level,
+                &mut tracker,
+            )?,
+            _ => {
+                let source = File::open(input).map_err(|e| Error::io_path(input, e))?;
+                let mut reader = ProgressReader {
+                    inner: BufReader::with_capacity(IO_BUFFER, source),
+                    tracker: &mut tracker,
+                };
+                self.encrypt_single(&mut reader, writer)?
+            }
         };
         let file = writer.into_inner().map_err(|e| Error::Io(e.into_error()))?;
         file.sync_all()?;
@@ -527,29 +541,74 @@ impl CompatSealer {
             warnings,
         })
     }
+
+    /// Encrypt a stream in one of the formats that hold a single file.
+    fn encrypt_single<R: Read, W: Write>(&self, input: &mut R, output: W) -> Result<W> {
+        match self.format {
+            FileFormat::Age => compat::age_encrypt(input, output, &self.password),
+            FileFormat::Gpg => compat::gpg_encrypt(
+                input,
+                output,
+                &self.password,
+                self.cipher,
+                self.level.is_some(),
+            ),
+            format => Err(Error::InvalidParameter(format!(
+                "the {format} format cannot be written from a stream"
+            ))),
+        }
+    }
 }
 
-/// Decrypt and authenticate an age or ZIP file without writing anything.
+/// Decrypt a stream in one of the formats that hold a single file.
+fn decrypt_single<R: Read + Send, W: Write>(
+    format: FileFormat,
+    input: R,
+    output: &mut W,
+    password: &str,
+    warnings: &mut Vec<String>,
+) -> Result<u64> {
+    match format {
+        FileFormat::Age => compat::age_decrypt(input, output, password),
+        FileFormat::Gpg => compat::gpg_decrypt(input, output, password, warnings),
+        format => Err(Error::InvalidParameter(format!(
+            "{format} files cannot be decrypted as a stream; decrypt them to a path"
+        ))),
+    }
+}
+
+/// Decrypt and check a file of another program without writing anything.
 fn verify_compat(
     path: &Path,
     format: FileFormat,
     password: &str,
     tracker: &mut Tracker<'_>,
 ) -> Result<()> {
-    if format == FileFormat::Zip {
-        EncryptedZip::open(path)?.extract(
-            password,
-            ZipTarget::Nowhere,
-            &mut Vec::new(),
-            tracker,
-        )?;
-    } else {
-        let source = File::open(path).map_err(|e| Error::io_path(path, e))?;
-        let reader = ProgressReader {
-            inner: source,
-            tracker,
-        };
-        compat::age_decrypt(reader, &mut io::sink(), password)?;
+    let warnings = &mut Vec::new();
+    match format {
+        FileFormat::Zip => {
+            EncryptedZip::open(path)?.extract(
+                password,
+                ArchiveTarget::Nowhere,
+                warnings,
+                tracker,
+            )?;
+        }
+        FileFormat::SevenZ => {
+            EncryptedSevenZ::open(path, password)?.extract(
+                ArchiveTarget::Nowhere,
+                warnings,
+                tracker,
+            )?;
+        }
+        _ => {
+            let source = File::open(path).map_err(|e| Error::io_path(path, e))?;
+            let reader = ProgressReader {
+                inner: source,
+                tracker,
+            };
+            decrypt_single(format, reader, &mut io::sink(), password, warnings)?;
+        }
     }
     Ok(())
 }
@@ -558,7 +617,7 @@ impl Encryptor {
     pub fn new(options: &EncryptOptions) -> Result<Self> {
         let kind = match options.format {
             FileFormat::Omerta => EncryptorKind::Omerta(Box::new(Sealer::new(options)?)),
-            FileFormat::Age | FileFormat::Zip => EncryptorKind::Compat(CompatSealer::new(options)?),
+            _ => EncryptorKind::Compat(CompatSealer::new(options)?),
         };
         Ok(Self { kind })
     }
@@ -601,18 +660,15 @@ impl Encryptor {
                 let (_, written) = sealer.write_file_payload(&mut input, writer)?;
                 Ok(written)
             }
-            EncryptorKind::Compat(sealer) if sealer.format == FileFormat::Age => {
+            EncryptorKind::Compat(sealer) => {
                 let output = CountingWriter {
                     inner: output,
                     written: 0,
                 };
-                let mut output = compat::age_encrypt(&mut input, output, &sealer.password)?;
+                let mut output = sealer.encrypt_single(&mut input, output)?;
                 output.flush()?;
                 Ok(output.written)
             }
-            EncryptorKind::Compat(_) => Err(Error::InvalidParameter(
-                "the zip format cannot be written from a stream".into(),
-            )),
         }
     }
 }
@@ -839,13 +895,19 @@ pub struct Decryptor {
     unlocker: Unlocker,
 }
 
+enum OpenArchive {
+    Zip(EncryptedZip),
+    SevenZ(Box<EncryptedSevenZ>),
+}
+
 /// Result of a verification.
 #[derive(Clone, Debug)]
 pub struct VerifyInfo {
     pub format: FileFormat,
     /// Only for the `.omerta` format.
     pub header: Option<Header>,
-    /// True if the payload was decrypted and authenticated with a key.
+    /// True if the payload was decrypted and authenticated with a key. With
+    /// a key, it is only false for formats without authentication (7z).
     pub payloadAuthenticated: bool,
     /// True if an Ed25519 signature was checked.
     pub signatureVerified: bool,
@@ -881,25 +943,22 @@ impl Decryptor {
     }
 
     /// Decrypt any stream holding a single-file payload.
-    pub fn decrypt_stream<R: Read, W: Write>(&self, mut input: R, mut output: W) -> Result<u64> {
+    pub fn decrypt_stream<R: Read + Send, W: Write>(
+        &self,
+        mut input: R,
+        mut output: W,
+    ) -> Result<u64> {
         let mut start = Vec::with_capacity(compat::MAGIC_LEN);
         (&mut input)
             .take(compat::MAGIC_LEN as u64)
             .read_to_end(&mut start)?;
         let format = FileFormat::detect(&start);
         let input = io::Cursor::new(start).chain(input);
-        match format {
-            Some(FileFormat::Age) => {
-                let copied = compat::age_decrypt(input, &mut output, self.compat_password()?)?;
-                output.flush()?;
-                return Ok(copied);
-            }
-            Some(FileFormat::Zip) => {
-                return Err(Error::InvalidParameter(
-                    "ZIP files cannot be decrypted as a stream; decrypt them to a path".into(),
-                ));
-            }
-            _ => {}
+        if let Some(format) = format.filter(|f| *f != FileFormat::Omerta) {
+            let password = self.compat_password()?;
+            let copied = decrypt_single(format, input, &mut output, password, &mut Vec::new())?;
+            output.flush()?;
+            return Ok(copied);
         }
         let (header, reader) = self.open(input)?;
         if header.payloadKind != PayloadKind::File {
@@ -928,8 +987,8 @@ impl Decryptor {
                 "input and output are the same file".into(),
             ));
         }
-        if let Some(format @ (FileFormat::Age | FileFormat::Zip)) =
-            compat::detect_format(&request.input)?
+        if let Some(format) =
+            compat::detect_format(&request.input)?.filter(|f| *f != FileFormat::Omerta)
         {
             return self.decrypt_compat(request, format, flags, sink, cancel);
         }
@@ -1001,16 +1060,32 @@ impl Decryptor {
         let total = source.metadata().map(|m| m.len()).unwrap_or(0);
         let mut tracker = Tracker::new(sink, cancel, label_of(input), total);
         let mut warnings = Vec::new();
-        let (bytesOut, payloadKind) = if format == FileFormat::Zip {
-            let mut archive = EncryptedZip::open(input)?;
-            let isFile = archive.is_single_file(input, &request.output);
+        let archive = match format {
+            FileFormat::Zip => Some(OpenArchive::Zip(EncryptedZip::open(input)?)),
+            FileFormat::SevenZ => Some(OpenArchive::SevenZ(Box::new(EncryptedSevenZ::open(
+                input, password,
+            )?))),
+            _ => None,
+        };
+        let (bytesOut, payloadKind) = if let Some(mut archive) = archive {
+            let isFile = match &archive {
+                OpenArchive::Zip(zip) => zip.is_single_file(input, &request.output),
+                OpenArchive::SevenZ(sevenz) => sevenz.is_single_file(input, &request.output),
+            };
             let temp = TempOutput::new_for(&request.output, !isFile)?;
             let (target, kind) = if isFile {
-                (ZipTarget::File(&temp.path), PayloadKind::File)
+                (ArchiveTarget::File(&temp.path), PayloadKind::File)
             } else {
-                (ZipTarget::Folder(&temp.path), PayloadKind::TarContainer)
+                (ArchiveTarget::Folder(&temp.path), PayloadKind::TarContainer)
             };
-            let extracted = archive.extract(password, target, &mut warnings, &mut tracker)?;
+            let extracted = match &mut archive {
+                OpenArchive::Zip(zip) => {
+                    zip.extract(password, target, &mut warnings, &mut tracker)?
+                }
+                OpenArchive::SevenZ(sevenz) => {
+                    sevenz.extract(target, &mut warnings, &mut tracker)?
+                }
+            };
             temp.persist(&request.output, flags.force)?;
             (extracted, kind)
         } else {
@@ -1020,7 +1095,7 @@ impl Decryptor {
                 inner: source,
                 tracker: &mut tracker,
             };
-            let copied = compat::age_decrypt(reader, &mut writer, password)?;
+            let copied = decrypt_single(format, reader, &mut writer, password, &mut warnings)?;
             let file = writer.into_inner().map_err(|e| Error::Io(e.into_error()))?;
             file.sync_all()?;
             drop(file);
@@ -1048,12 +1123,12 @@ impl Decryptor {
         let source = File::open(input).map_err(|e| Error::io_path(input, e))?;
         let total = source.metadata().map(|m| m.len()).unwrap_or(0);
         let mut tracker = Tracker::new(sink, cancel, label_of(input), total);
-        if let Some(format @ (FileFormat::Age | FileFormat::Zip)) = compat::detect_format(input)? {
+        if let Some(format) = compat::detect_format(input)?.filter(|f| *f != FileFormat::Omerta) {
             verify_compat(input, format, self.compat_password()?, &mut tracker)?;
             return Ok(VerifyInfo {
                 format,
                 header: None,
-                payloadAuthenticated: true,
+                payloadAuthenticated: format.is_authenticated(),
                 signatureVerified: false,
                 signer: None,
             });

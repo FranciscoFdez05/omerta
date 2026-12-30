@@ -21,11 +21,17 @@ const es = {
   modeAsym: "Claves públicas",
   format: "Formato",
   formatOmerta: "Omertà (.omerta)",
-  formatZip: "ZIP AES-256 (7-Zip, WinRAR...)",
-  formatAge: "age, ChaCha20-Poly1305 (age, rage...)",
+  formatZip: "ZIP (7-Zip, WinRAR...)",
+  formatAge: "age (age, rage...)",
   formatZipHint:
     "Se abre con otros programas, pero los nombres de los archivos quedan a la vista y protege peor las contraseñas débiles: usa una larga.",
   formatAgeHint: "Se abre con otros programas compatibles con age. Las carpetas se cifran archivo por archivo.",
+  format7z: "7z (7-Zip, WinRAR...)",
+  format7zHint:
+    "Se abre con otros programas y oculta los nombres de los archivos, pero no detecta si alguien modifica el archivo a propósito.",
+  formatGpg: "OpenPGP (GnuPG, Kleopatra...)",
+  formatGpgHint:
+    "Se abre con otros programas compatibles con OpenPGP. Las carpetas se cifran archivo por archivo y la compresión no tiene niveles.",
   algorithm: "Algoritmo",
   password: "Contraseña",
   confirmPassword: "Repite la contraseña",
@@ -161,11 +167,17 @@ const en: Dictionary = {
   modeAsym: "Public keys",
   format: "Format",
   formatOmerta: "Omertà (.omerta)",
-  formatZip: "ZIP AES-256 (7-Zip, WinRAR...)",
-  formatAge: "age, ChaCha20-Poly1305 (age, rage...)",
+  formatZip: "ZIP (7-Zip, WinRAR...)",
+  formatAge: "age (age, rage...)",
   formatZipHint:
     "Opens in other programs, but file names stay visible and weak passwords are less protected: use a long one.",
   formatAgeHint: "Opens in other programs that support age. Folders are encrypted file by file.",
+  format7z: "7z (7-Zip, WinRAR...)",
+  format7zHint:
+    "Opens in other programs and hides file names, but does not detect if someone alters the file on purpose.",
+  formatGpg: "OpenPGP (GnuPG, Kleopatra...)",
+  formatGpgHint:
+    "Opens in other programs that support OpenPGP. Folders are encrypted file by file and compression has no levels.",
   algorithm: "Algorithm",
   password: "Password",
   confirmPassword: "Repeat password",

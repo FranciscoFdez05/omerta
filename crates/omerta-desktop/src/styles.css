@@ -736,7 +736,8 @@ body[data-action="verify"] .not-verify,
 body[data-mode="sym"] .only-asym,
 body[data-mode="asym"] .only-sym,
 body[data-action="encrypt"]:not([data-format="omerta"]) .no-compat,
-body[data-action="encrypt"][data-format="age"] .no-age {
+body[data-action="encrypt"][data-format="age"] .no-age,
+body[data-action="encrypt"]:is([data-format="age"], [data-format="gpg"]) .no-single-file {
   display: none !important;
 }
 

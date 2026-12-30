@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Action = "encrypt" | "decrypt" | "verify";
 export type Mode = "sym" | "asym";
-export type Format = "omerta" | "age" | "zip";
+export type Format = "omerta" | "zip" | "7z" | "gpg" | "age";
 
 /** Mirrors `JobSpec` in src-tauri/src/jobs.rs. */
 export interface JobSpec {

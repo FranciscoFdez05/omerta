@@ -28,7 +28,7 @@ pub struct Cli {
 pub enum Command {
     /// Encrypt files or folders.
     Encrypt(EncryptArgs),
-    /// Decrypt .omerta, .age and AES .zip files (folders are searched recursively).
+    /// Decrypt .omerta, .age, .zip, .7z and .gpg files (folders are searched recursively).
     Decrypt(DecryptArgs),
     /// Generate a key pair for the asymmetric mode.
     Keygen(KeygenArgs),
@@ -70,14 +70,16 @@ pub struct EncryptArgs {
     pub mode: Option<ModeArg>,
 
     /// xchacha20-poly1305, aes-256-gcm, aes-256-gcm-siv, chacha20-poly1305,
-    /// serpent-256-eax, cascade or triple-cascade. Only for the omerta format.
-    /// [default: xchacha20-poly1305]
+    /// serpent-256-eax, cascade or triple-cascade. [default: xchacha20-poly1305]
+    /// With --format zip: aes-256 (default), aes-192 or aes-128. With --format gpg:
+    /// also camellia-256 or twofish-256. age and 7z have a single algorithm.
     #[arg(long = "algo")]
     pub algo: Option<String>,
 
-    /// omerta: every feature, opened only by Omerta. age: ChaCha20-Poly1305,
-    /// opened by age and rage. zip: AES-256, opened by 7-Zip and WinRAR.
-    /// age and zip only support a password.
+    /// omerta: every feature, opened only by Omerta. zip: opened by 7-Zip and
+    /// WinRAR, with visible file names. 7z: the same programs, with hidden names.
+    /// gpg: OpenPGP, opened by GnuPG and Kleopatra. age: opened by age and rage.
+    /// All but omerta only support a password; gpg and age hold single files.
     #[arg(long = "format", value_name = "FORMAT", default_value = "omerta")]
     pub format: String,
 
@@ -104,11 +106,11 @@ pub struct EncryptArgs {
     #[arg(long = "recursive", short = 'R')]
     pub recursive: bool,
 
-    /// Compress before encrypting: zstd, or Deflate in the zip format.
+    /// Compress before encrypting: zstd, or Deflate (zip, gpg) or LZMA2 (7z).
     #[arg(long = "compress", short = 'z')]
     pub compress: bool,
 
-    /// Level, 1 (fastest) to 22 (smallest). Deflate stops at 9.
+    /// Level, 1 (fastest) to 22 (smallest). zip and 7z stop at 9; gpg has no levels.
     #[arg(long = "compress-level", value_name = "LEVEL", default_value_t = 3, requires = "compress",
         value_parser = clap::value_parser!(i32).range(1..=22))]
     pub compressLevel: i32,
@@ -147,7 +149,7 @@ pub struct EncryptArgs {
 
 #[derive(Args, Debug)]
 pub struct DecryptArgs {
-    /// .omerta, .age or AES .zip files, or folders to search for them. Use "-" for standard input.
+    /// Encrypted files, or folders to search for them. Use "-" for standard input.
     #[arg(required = true, value_name = "PATH")]
     pub paths: Vec<PathBuf>,
 
@@ -216,14 +218,14 @@ pub struct KeygenArgs {
 
 #[derive(Args, Debug)]
 pub struct InspectArgs {
-    /// .omerta, .age or AES .zip files.
+    /// Encrypted files: .omerta, .age, .zip, .7z or .gpg.
     #[arg(required = true, value_name = "FILE")]
     pub paths: Vec<PathBuf>,
 }
 
 #[derive(Args, Debug)]
 pub struct VerifyArgs {
-    /// .omerta, .age or AES .zip files, or folders to search for them.
+    /// Encrypted files, or folders to search for them.
     #[arg(required = true, value_name = "PATH")]
     pub paths: Vec<PathBuf>,
 
