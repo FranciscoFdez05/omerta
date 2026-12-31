@@ -10,7 +10,7 @@
 <h1 align="center">Omertà</h1>
 
 <p align="center">
-	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-1.1.0-3DDC97" alt="Versión 1.1.0" /></a>
+	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/versi%C3%B3n-1.2.0-3DDC97" alt="Versión 1.2.0" /></a>
 	<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT" /></a>
 </p>
 
@@ -48,6 +48,7 @@ Omertà cifra archivos y carpetas sueltos con cifrado autenticado. Se inspira en
 - **Borrado seguro** opcional del original, con aviso porque no es fiable en SSD.
 - **Contraseñas fuera de los argumentos**: la terminal las pide sin mostrarlas, o las lee de la entrada estándar o de una variable de entorno. Las claves y contraseñas se borran de la memoria con `zeroize` al dejar de usarse.
 - **Aplicación de escritorio** en español e inglés, con tema claro y oscuro, arrastrar y soltar, cola de trabajos, gestor de claves, asociación de los archivos `.omerta` y, en Windows, entrada en el menú contextual del Explorador.
+- **Actualizaciones** desde GitHub, en los ajustes de la aplicación o con `omerta update`. Solo se buscan si tú lo pides o lo activas.
 - **Formato propio, versionado y documentado** en [docs/FORMAT.md](docs/FORMAT.md).
 
 ## 🖥 Requisitos
@@ -76,14 +77,14 @@ Hay versiones para x64, x86 y ARM64 en Windows, y para x64 y ARM64 en Linux. Web
 
 | Windows | Instalador | Portable | Terminal |
 |---|---|---|---|
-| x64 (AMD o Intel) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-x64.exe) |
-| x86 (32 bits) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-x86.exe) |
-| ARM64 | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-arm64.exe) |
+| x64 (AMD o Intel) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-cli-1.2.0-win-x64.exe) |
+| x86 (32 bits) | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-cli-1.2.0-win-x86.exe) |
+| ARM64 | [Instalador](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-cli-1.2.0-win-arm64.exe) |
 
 | Linux | Escritorio y terminal |
 |---|---|
-| x64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-1.1.0-linux-x64.tar.gz) |
-| ARM64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-1.1.0-linux-arm64.tar.gz) |
+| x64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-1.2.0-linux-x64.tar.gz) |
+| ARM64 | [Descargar](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-1.2.0-linux-arm64.tar.gz) |
 
 Si dudas, elige **x64**. Todos los archivos están en la [última versión](https://github.com/FranciscoFdez05/omerta/releases/latest).
 
@@ -92,7 +93,16 @@ Si dudas, elige **x64**. Todos los archivos están en la [última versión](http
 - **Terminal**: cambia el nombre del archivo a `omerta.exe` y cópialo a una carpeta que esté en tu `PATH`.
 - **Linux**: descomprime el archivo con `tar -xzf` y copia `omerta` (terminal) y `omerta-desktop` (escritorio) a una carpeta que esté en tu `PATH`.
 
-Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar una advertencia. Para comprobar una descarga, compara el resultado de `Get-FileHash archivo.exe` con el archivo [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/SHA256SUMS).
+Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar una advertencia. Para comprobar una descarga, compara el resultado de `Get-FileHash archivo.exe` con el archivo [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/SHA256SUMS).
+
+### Actualizar
+
+Desde la 1.2.0, Omertà se actualiza sola cuando se lo pides. Si tienes la 1.1.0 o una anterior, descarga la nueva a mano una vez.
+
+- **Aplicación de escritorio**: en **Ajustes**, pulsa **Buscar actualizaciones** y después **Actualizar**. La aplicación se cierra y se abre ya actualizada; tus claves se conservan. También puedes activar **Buscar actualizaciones al abrir la aplicación**.
+- **Terminal**: `omerta update` instala la última versión y `omerta update --check` solo dice si la hay.
+
+La portable, la terminal y las versiones de Linux sustituyen su propio archivo, así que necesitan permiso para escribir en su carpeta. En Linux, la aplicación y la terminal se actualizan por separado.
 
 ### Compilar desde el código
 
@@ -134,7 +144,7 @@ Los `.exe` no llevan firma digital, así que Windows SmartScreen puede mostrar u
 | Pestaña | Qué puedes hacer |
 |---|---|
 | **Claves** | Generar pares de claves, importar claves públicas de otras personas o tus propias claves privadas, exportar tu clave pública y eliminar claves |
-| **Ajustes** | Cambiar el idioma y el tema y, en Windows, añadir "Cifrar con Omertà" al menú contextual del Explorador |
+| **Ajustes** | Cambiar el idioma y el tema, buscar actualizaciones y, en Windows, añadir "Cifrar con Omertà" al menú contextual del Explorador |
 
 Al abrir un archivo `.omerta` con doble clic, Omertà lo deja listo para descifrar.
 
@@ -152,6 +162,7 @@ Al abrir un archivo `.omerta` con doble clic, Omertà lo deja listo para descifr
 | Archivos en paralelo | 0 (automático) |
 | Idioma | El del sistema: español si está en español; si no, inglés |
 | Tema | El del sistema |
+| Buscar actualizaciones al abrir | Desactivado |
 
 ### Terminal
 
@@ -278,6 +289,7 @@ Lee [SECURITY.md](SECURITY.md) para conocer el modelo de amenazas completo.
 | La herramienta de terminal solo muestra la ayuda al abrirlo con doble clic | Es la herramienta de terminal: ejecútala desde PowerShell o cmd, o usa la aplicación de escritorio |
 | La salida ya existe | Usa `--force` o activa **Sobrescribir si ya existe** |
 | La aplicación dice que no tienes ninguna clave privada | Genera un par o importa tu archivo `.omerta-key` en **Claves** |
+| La actualización dice que no se puede escribir en la carpeta | Mueve Omertà a una carpeta tuya, o descarga la nueva versión a mano. En Linux también sirve `sudo omerta update` |
 | No se puede descifrar aunque la contraseña es correcta | Comprueba que añades los mismos keyfiles y que no han cambiado ni un byte |
 
 ### Documentación

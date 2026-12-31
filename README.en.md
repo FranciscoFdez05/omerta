@@ -10,7 +10,7 @@
 <h1 align="center">Omertà</h1>
 
 <p align="center">
-	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.0-3DDC97" alt="Version 1.1.0" /></a>
+	<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-3DDC97" alt="Version 1.2.0" /></a>
 	<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
 
@@ -48,6 +48,7 @@ Omertà encrypts individual files and folders with authenticated encryption. It 
 - **Optional secure deletion** of the original, with a warning because it is unreliable on SSDs.
 - **No passwords in arguments**: the terminal asks for them without echo, or reads them from standard input or an environment variable. Keys and passwords are wiped from memory with `zeroize` once they are no longer needed.
 - **Desktop app** in Spanish and English, with light and dark themes, drag and drop, a job queue, a key manager, `.omerta` file association and, on Windows, an entry in the Explorer context menu.
+- **Updates** from GitHub, in the app settings or with `omerta update`. It only looks for them if you ask or turn it on.
 - **Its own versioned file format**, documented in [docs/FORMAT.md](docs/FORMAT.md).
 
 ## 🖥 Requirements
@@ -76,14 +77,14 @@ There are versions for x64, x86 and ARM64 on Windows, and for x64 and ARM64 on L
 
 | Windows | Installer | Portable | Terminal |
 |---|---|---|---|
-| x64 (AMD or Intel) | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-x64.exe) |
-| x86 (32-bit) | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-x86.exe) |
-| ARM64 | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/Omerta-1.1.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-cli-1.1.0-win-arm64.exe) |
+| x64 (AMD or Intel) | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-cli-1.2.0-win-x64.exe) |
+| x86 (32-bit) | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x86-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-x86-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-cli-1.2.0-win-x86.exe) |
+| ARM64 | [Installer](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-arm64-setup.exe) | [Portable](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/Omerta-1.2.0-win-arm64-portable.exe) | [Terminal](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-cli-1.2.0-win-arm64.exe) |
 
 | Linux | Desktop and terminal |
 |---|---|
-| x64 | [Download](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-1.1.0-linux-x64.tar.gz) |
-| ARM64 | [Download](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/omerta-1.1.0-linux-arm64.tar.gz) |
+| x64 | [Download](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-1.2.0-linux-x64.tar.gz) |
+| ARM64 | [Download](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/omerta-1.2.0-linux-arm64.tar.gz) |
 
 If in doubt, choose **x64**. All the files are in the [latest version](https://github.com/FranciscoFdez05/omerta/releases/latest).
 
@@ -92,7 +93,16 @@ If in doubt, choose **x64**. All the files are in the [latest version](https://g
 - **Terminal**: rename the file to `omerta.exe` and copy it to a folder on your `PATH`.
 - **Linux**: extract the file with `tar -xzf` and copy `omerta` (terminal) and `omerta-desktop` (desktop) to a folder on your `PATH`.
 
-The `.exe` files are not digitally signed, so Windows SmartScreen may show a warning. To check a download, compare the result of `Get-FileHash file.exe` with the [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.1.0/SHA256SUMS) file.
+The `.exe` files are not digitally signed, so Windows SmartScreen may show a warning. To check a download, compare the result of `Get-FileHash file.exe` with the [SHA256SUMS](https://github.com/FranciscoFdez05/omerta/releases/download/v1.2.0/SHA256SUMS) file.
+
+### Update
+
+From version 1.2.0, Omertà updates itself when you ask it to. If you have 1.1.0 or earlier, download the new version by hand once.
+
+- **Desktop app**: in **Settings**, press **Check for updates** and then **Update**. The app closes and opens again already updated; your keys are kept. You can also turn on **Check for updates when the app opens**.
+- **Terminal**: `omerta update` installs the latest version, and `omerta update --check` only tells you whether there is one.
+
+The portable app, the command-line tool and the Linux versions replace their own file, so they need permission to write to their folder. On Linux, the app and the command-line tool are updated separately.
 
 ### Build from source
 
@@ -134,7 +144,7 @@ The `.exe` files are not digitally signed, so Windows SmartScreen may show a war
 | Tab | What you can do |
 |---|---|
 | **Keys** | Generate key pairs, import other people's public keys or your own private keys, export your public key and delete keys |
-| **Settings** | Change the language and theme and, on Windows, add "Encrypt with Omertà" to the Explorer context menu |
+| **Settings** | Change the language and theme, check for updates and, on Windows, add "Encrypt with Omertà" to the Explorer context menu |
 
 When you double-click a `.omerta` file, Omertà opens with it ready to decrypt.
 
@@ -152,6 +162,7 @@ When you double-click a `.omerta` file, Omertà opens with it ready to decrypt.
 | Files in parallel | 0 (automatic) |
 | Language | The system language: Spanish if it is set to Spanish, otherwise English |
 | Theme | The system theme |
+| Check for updates when the app opens | Off |
 
 ### Terminal
 
@@ -278,6 +289,7 @@ Read [SECURITY.md](SECURITY.md) for the full threat model.
 | The command-line tool only shows the help when you double-click it | It is the command-line tool: run it from PowerShell or cmd, or use the desktop app |
 | The output already exists | Use `--force` or turn on **Overwrite existing outputs** |
 | The app says you have no private key | Generate a pair or import your `.omerta-key` file in **Keys** |
+| The update says it cannot write to the folder | Move Omertà to a folder of yours, or download the new version by hand. On Linux, `sudo omerta update` also works |
 | It won't decrypt even though the password is right | Check that you add the same keyfiles and that not a single byte of them has changed |
 
 ### Documentation

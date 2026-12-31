@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 1.2.0 (2026-12-31)
+
+### Añadido
+
+- Omertà se puede actualizar desde sus releases de GitHub, sin descargar los archivos a mano. Hasta ahora había que entrar en la página para saber si había una versión nueva. Si tienes la 1.1.0 o una anterior, instala esta a mano una última vez.
+- En la aplicación de escritorio, **Ajustes > Buscar actualizaciones** dice si hay una versión nueva y permite instalarla. La aplicación se cierra y se abre ya actualizada, y las claves se conservan. No se actualiza mientras haya trabajos en curso.
+- Opción **Buscar actualizaciones al abrir la aplicación**, desactivada por defecto. Solo avisa: no instala nada por su cuenta. Omertà no se conecta a Internet para nada más.
+- En la terminal, `omerta update` instala la última versión y `omerta update --check` solo dice si la hay.
+- Cada descarga se hace por HTTPS y se comprueba con el SHA-256 publicado en la release; si no coincide, se descarta. Los archivos no llevan una firma propia: [SECURITY.md](https://github.com/FranciscoFdez05/omerta/blob/main/SECURITY.md) explica qué implica.
+
 ## 1.1.0 (2026-12-30)
 
 ### Cambiado
