@@ -36,6 +36,8 @@ pub enum Command {
     Inspect(InspectArgs),
     /// Check the integrity of encrypted files.
     Verify(VerifyArgs),
+    /// Update this program to the latest release on GitHub.
+    Update(UpdateArgs),
     /// Show the licenses of Omerta and of the components it includes.
     Licenses,
 }
@@ -221,6 +223,13 @@ pub struct InspectArgs {
     /// Encrypted files: .omerta, .age, .zip, .7z or .gpg.
     #[arg(required = true, value_name = "FILE")]
     pub paths: Vec<PathBuf>,
+}
+
+#[derive(Args, Debug)]
+pub struct UpdateArgs {
+    /// Only say whether there is a new version.
+    #[arg(long = "check")]
+    pub check: bool,
 }
 
 #[derive(Args, Debug)]

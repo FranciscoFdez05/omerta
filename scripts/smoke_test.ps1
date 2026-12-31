@@ -84,8 +84,19 @@ try {
         New-Item -ItemType Directory -Force "$data\keys" | Out-Null
         & $cli keygen --password-env OMERTA_TEST_PW -o "$data\keys\smoke"
         $key = (Get-FileHash "$data\keys\smoke.omerta-key").Hash
-        # Without a folder: it must find the previous installation.
-        Start-Process $setup.FullName -ArgumentList '/S' -Wait
+        # As the app updates itself (update.rs). Without a folder: it must find
+        # the previous installation. The silent one did not save the language,
+        # which the installer would ask for.
+        Set-ItemProperty "HKCU:\Software\FranciscoFdez05\Omert$([char]0xE0)" 'Installer Language' '1033'
+        $update = Start-Process $setup.FullName -ArgumentList '/P', '/R', '/UPDATE' -PassThru
+        if (-not $update.WaitForExit(120000)) { Stop-Process -Id $update.Id; throw 'The update did not finish' }
+        $deadline = (Get-Date).AddSeconds(40)
+        do {
+            Start-Sleep -Milliseconds 500
+            $opened = Get-Process omerta-desktop -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$target\omerta-desktop.exe" }
+        } until ($opened -or (Get-Date) -gt $deadline)
+        Assert-That $opened 'Update opens the app'
+        $opened | Stop-Process -PassThru | Wait-Process
         Assert-That ((Get-FileHash "$data\keys\smoke.omerta-key").Hash -eq $key) 'Update keeps the keys'
         Assert-That ((Get-Installation).InstallLocation -eq $old.InstallLocation) 'Update uses the same folder'
         Assert-That ((Get-Item "$target\omerta-desktop.exe").VersionInfo.ProductVersion.Trim() -eq $version) 'Update replaces the app'

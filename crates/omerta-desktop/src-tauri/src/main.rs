@@ -6,6 +6,7 @@
 mod jobs;
 mod keystore;
 mod shell;
+mod update;
 
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -85,6 +86,10 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .manage(jobs::JobRegistry::default())
+        .setup(|app| {
+            update::clean(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             inspect_file,
             default_threads,
@@ -101,6 +106,8 @@ fn main() {
             shell::initial_request,
             shell::shell_integration_status,
             shell::set_shell_integration,
+            update::check_update,
+            update::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Omerta desktop app");

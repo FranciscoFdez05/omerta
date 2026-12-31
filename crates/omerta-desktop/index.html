@@ -258,6 +258,17 @@
             <p class="muted small" data-i18n="shellHint"></p>
           </div>
           <hr />
+          <div class="updates">
+            <div class="inline">
+              <button id="checkUpdate" class="secondary" data-i18n="updateCheck"></button>
+              <button id="installUpdate" class="secondary hidden"></button>
+              <span id="updateStatus" class="muted" role="status"></span>
+            </div>
+            <div id="updateProgress" class="progress hidden"><div class="progress-fill"></div></div>
+            <label class="check"><input id="updateOnStart" type="checkbox" /> <span data-i18n="updateOnStart"></span></label>
+            <p class="muted small" data-i18n="updateHint"></p>
+          </div>
+          <hr />
           <p class="muted small" data-i18n="about"></p>
           <button id="showLicenses" class="link" data-i18n="licenses"></button>
         </div>

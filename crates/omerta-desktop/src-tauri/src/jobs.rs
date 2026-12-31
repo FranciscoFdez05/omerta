@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use omerta_core::fsops::{Decryptor, Encryptor};
@@ -29,6 +29,13 @@ pub struct UiError {
 }
 
 impl UiError {
+    pub fn new(kind: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
     pub fn usage(message: impl Into<String>) -> Self {
         Self {
             kind: "usage",
@@ -77,6 +84,33 @@ impl From<std::io::Error> for UiError {
 pub struct JobRegistry {
     nextId: AtomicU64,
     running: Mutex<HashMap<u64, CancelToken>>,
+    /// An update is being installed: no job can start. Only changed while
+    /// `running` is locked.
+    blocked: AtomicBool,
+}
+
+impl JobRegistry {
+    /// Refuse new jobs. Fails if there are jobs running or it was already blocked.
+    pub fn block(&self) -> Result<(), UiError> {
+        let running = self.running.lock().expect("registry lock");
+        if !running.is_empty() || self.blocked.swap(true, Ordering::SeqCst) {
+            return Err(UiError::new("busy", "there is work in progress"));
+        }
+        Ok(())
+    }
+
+    pub fn unblock(&self) {
+        self.blocked.store(false, Ordering::SeqCst);
+    }
+
+    fn add(&self, jobId: u64, cancel: CancelToken) -> Result<(), UiError> {
+        let mut running = self.running.lock().expect("registry lock");
+        if self.blocked.load(Ordering::SeqCst) {
+            return Err(UiError::new("busy", "an update is being installed"));
+        }
+        running.insert(jobId, cancel);
+        Ok(())
+    }
 }
 
 /// Everything the frontend sends to start a job. Field names match the
@@ -274,11 +308,7 @@ pub fn start_job(
     }
     let jobId = registry.nextId.fetch_add(1, Ordering::SeqCst) + 1;
     let cancel = CancelToken::new();
-    registry
-        .running
-        .lock()
-        .expect("registry lock")
-        .insert(jobId, cancel.clone());
+    registry.add(jobId, cancel.clone())?;
     let appForThread = app.clone();
     std::thread::spawn(move || {
         let outcome = run_job(&appForThread, jobId, spec, &cancel);

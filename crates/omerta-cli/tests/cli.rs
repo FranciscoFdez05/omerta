@@ -409,3 +409,13 @@ fn licenses_include_own_and_third_party_texts() {
         .stdout(predicate::str::contains("THIRD-PARTY NOTICES"))
         .stdout(predicate::str::contains("curve25519-dalek"));
 }
+
+#[test]
+fn update_only_accepts_its_option() {
+    omerta()
+        .args(["update", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("--check"));
+    omerta().args(["update", "other.exe"]).assert().code(2);
+}

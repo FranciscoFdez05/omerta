@@ -3,15 +3,16 @@ resolver = "3"
 members = [
     "crates/omerta-core",
     "crates/omerta-cli",
+    "crates/omerta-update",
     "crates/omerta-desktop/src-tauri",
 ]
 exclude = ["fuzz"]
 # The desktop crate needs WebView system libraries on Linux; keep plain
 # `cargo build` / `cargo test` focused on core + CLI.
-default-members = ["crates/omerta-core", "crates/omerta-cli"]
+default-members = ["crates/omerta-core", "crates/omerta-cli", "crates/omerta-update"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 license = "MIT"
 authors = ["Francisco Fernandez"]
@@ -19,6 +20,7 @@ repository = "https://github.com/FranciscoFdez05/omerta"
 
 [workspace.dependencies]
 omerta-core = { path = "crates/omerta-core" }
+omerta-update = { path = "crates/omerta-update" }
 
 [profile.release]
 lto = true

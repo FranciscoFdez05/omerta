@@ -16,6 +16,8 @@ import {
   type Mode,
   type ProgressEvent,
   type ShellRequest,
+  type UpdateInfo,
+  type UpdateProgress,
 } from "./api";
 import { enhanceSelects } from "./dropdown";
 import { errorText, getLanguage, setLanguage, t, translateDocument, type Language } from "./i18n";
@@ -45,6 +47,7 @@ const state = {
   keys: [] as KeyEntry[],
   jobs: new Map<number, Job>(),
   algorithms: {} as Partial<Record<Format, string>>,
+  update: null as UpdateInfo | null,
 };
 
 // --------------------------------------------------------------- helpers
@@ -776,6 +779,84 @@ function handleShellRequest(request: ShellRequest): void {
   addPaths(request.paths);
 }
 
+// -------------------------------------------------------------- updates
+
+function renderUpdate(): void {
+  const update = state.update;
+  const install = byId("installUpdate");
+  install.classList.toggle("hidden", !update?.available);
+  if (update) {
+    install.textContent = t("updateInstall", { version: update.latest });
+    byId("updateStatus").textContent = update.available
+      ? t("updateAvailable", { version: update.latest })
+      : t("updateNone", { version: update.current });
+  } else {
+    byId("updateStatus").textContent = "";
+  }
+}
+
+async function checkUpdate(): Promise<void> {
+  const button = byId<HTMLButtonElement>("checkUpdate");
+  button.disabled = true;
+  byId("updateStatus").textContent = t("updateChecking");
+  try {
+    state.update = await api.checkUpdate();
+  } finally {
+    button.disabled = false;
+    renderUpdate();
+  }
+}
+
+async function installUpdate(): Promise<void> {
+  if (!state.update) return;
+  if ([...state.jobs.values()].some((job) => job.status === "running")) {
+    return toast(t("errbusy"), true);
+  }
+  const confirmed = await ask(t("confirmUpdate", { version: state.update.latest }), { kind: "info" });
+  if (!confirmed) return;
+  const buttons = [byId<HTMLButtonElement>("checkUpdate"), byId<HTMLButtonElement>("installUpdate")];
+  for (const button of buttons) button.disabled = true;
+  try {
+    await api.installUpdate();
+  } catch (error) {
+    showError(error);
+  } finally {
+    for (const button of buttons) button.disabled = false;
+    byId("updateProgress").classList.add("hidden");
+    renderUpdate();
+  }
+}
+
+function setupUpdates(): void {
+  byId("checkUpdate").addEventListener("click", () => void checkUpdate().catch(showError));
+  byId("installUpdate").addEventListener("click", () => void installUpdate());
+  void listen<UpdateProgress>("update://progress", ({ payload }) => {
+    const bar = byId("updateProgress");
+    bar.classList.remove("hidden");
+    const fraction = payload.total > 0 ? Math.min(1, payload.processed / payload.total) : 0;
+    (bar.firstElementChild as HTMLElement).style.width = `${Math.round(fraction * 100)}%`;
+    byId("updateStatus").textContent = t("updateDownloading", { done: humanBytes(payload.processed) });
+  });
+
+  // Off by default: the app does not use the network unless asked to.
+  const onStart = byId<HTMLInputElement>("updateOnStart");
+  onStart.checked = localStorage.getItem("updateOnStart") === "true";
+  onStart.addEventListener("change", () => {
+    localStorage.setItem("updateOnStart", String(onStart.checked));
+  });
+  if (onStart.checked) {
+    checkUpdate()
+      .then(() => {
+        if (state.update?.available) {
+          toast(`${t("updateAvailable", { version: state.update.latest })} ${t("tabSettings")} > ${t("updateInstall", { version: state.update.latest })}`);
+        }
+      })
+      .catch(() => {
+        // Without connection: it was not asked for just now.
+      });
+  }
+}
+
 // ------------------------------------------------------------- settings
 
 async function setupSettings(): Promise<void> {
@@ -851,6 +932,7 @@ function retranslate(): void {
   renderSelection();
   renderKeyPickers();
   renderKeyTable();
+  renderUpdate();
   for (const job of state.jobs.values()) renderJob(job);
 }
 
@@ -870,6 +952,7 @@ async function boot(): Promise<void> {
   setupKeys();
   setupJobs();
   await setupSettings();
+  setupUpdates();
 
   document.querySelectorAll<HTMLButtonElement>("#actionSelector button").forEach((button) => {
     button.addEventListener("click", () => {

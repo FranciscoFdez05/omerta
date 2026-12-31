@@ -6,6 +6,7 @@ Technical reference for the project. To install it and get started, see the [REA
 - [Folder structure](#folder-structure)
 - [The core: omerta-core](#the-core-omerta-core)
 - [The command-line tool: omerta-cli](#the-command-line-tool-omerta-cli)
+- [Updates](#updates)
 - [The desktop app: omerta-desktop](#the-desktop-app-omerta-desktop)
 - [File formats](#file-formats)
 - [Building](#building)
@@ -15,15 +16,16 @@ Technical reference for the project. To install it and get started, see the [REA
 
 ## Architecture
 
-Omertà is a Cargo workspace with three crates. All the cryptography is in `omerta-core`; the other two only call it.
+Omertà is a Cargo workspace with four crates. All the cryptography is in `omerta-core`, which does not use the network; the others only call it.
 
 | Crate | Type | Role |
 |---|---|---|
 | `omerta-core` | Library | Format, encryption, key derivation, key files and file operations |
+| `omerta-update` | Library | Finds, downloads and checks updates |
 | `omerta-cli` | `omerta` executable | Command-line tool, built with `clap` |
 | `omerta-desktop` | `omerta-desktop` executable | Desktop app: Tauri 2 in Rust, with a TypeScript interface built with Vite |
 
-Plain `cargo build` and `cargo test` only cover the core and the command-line tool (`default-members`), because the desktop app needs system libraries on Linux. `fuzz` is outside the workspace because it needs nightly Rust.
+Plain `cargo build` and `cargo test` only cover the core, the updates and the command-line tool (`default-members`), because the desktop app needs system libraries on Linux. `fuzz` is outside the workspace because it needs nightly Rust.
 
 ## Folder structure
 
@@ -31,6 +33,7 @@ Plain `cargo build` and `cargo test` only cover the core and the command-line to
 |---|---|
 | `crates/omerta-core/src/` | Core code |
 | `crates/omerta-core/tests/` | Integration tests (`roundtrip.rs`) and the 3 GiB test (`large.rs`) |
+| `crates/omerta-update/src/` | Update code and its tests |
 | `crates/omerta-cli/src/` | Arguments, commands, password input and progress |
 | `crates/omerta-cli/tests/` | Tests for the `omerta` executable |
 | `crates/omerta-desktop/index.html`, `src/` | Interface: logic, Spanish and English texts, dropdowns and styles |
@@ -120,6 +123,7 @@ The limits also apply when reading, so that a malicious file cannot exhaust the 
 | `keygen` | Generates a key pair |
 | `inspect` | Shows the header without decrypting |
 | `verify` | Checks integrity |
+| `update` | Updates this program to the latest GitHub release |
 | `licenses` | Shows the license of Omertà and those of the included components |
 
 They all accept `-q` or `--quiet`, which hides the progress bars.
@@ -190,6 +194,28 @@ It accepts `--identity`, `--keyfile`, `--signer` and `--threads`, as `decrypt` d
 | Signed | The signature, which covers the header and all the encrypted content |
 | Unsigned | Only the structure. The content is not checked |
 
+### update
+
+| Option | Purpose | Default |
+|---|---|---|
+| `--check` | Only says whether there is a new version | No |
+
+## Updates
+
+1. Omertà downloads `SHA256SUMS` from the latest release. The names of its files include the version, so nothing else is needed to know whether there is a new one. Drafts do not count.
+2. If there is, it downloads the file for this system and checks its SHA-256. If it does not match, it is discarded.
+3. It installs it according to the type of program:
+
+| Program | How it is updated |
+|---|---|
+| Installed desktop app (Windows) | Runs the new installer with `/P /R /UPDATE`, which keeps the folder and the data and opens the app at the end |
+| Portable desktop app and Linux | Replaces its own file and restarts |
+| Command-line tool | Checks that the new version works on this system and replaces its own file |
+
+On Windows, a running program cannot be deleted: the previous version is left as `.omerta-old` and removed the next time the program opens. The desktop app does not update while jobs are running.
+
+Connections always use HTTPS, with the system's certificates and proxy, and send no user data. The files have no signature of their own: see what that means in [SECURITY.md](SECURITY.md). The file names made by `scripts/package.py` must not change, because installed versions look for them.
+
 The exit codes are in the [README](README.en.md#terminal). In `encrypt`, `decrypt` and `verify`, if every item fails, the code is that of the last error; if only some fail, it is `7`.
 
 ## The desktop app: omerta-desktop
@@ -202,7 +228,8 @@ The interface collects the options and passes them to the Rust side. Each job ru
 |---|---|
 | Keys on Windows | `%APPDATA%\io.github.franciscofdez05.omerta\keys` |
 | Keys on Linux | `~/.local/share/io.github.franciscofdez05.omerta/keys` |
-| Language and theme | WebView local storage |
+| Language, theme and checking for updates on opening | WebView local storage |
+| Installer downloaded by an update | `updates` folder in the app cache; deleted when the new version opens |
 | Windows context menu | `HKCU\Software\Classes\*\shell\OmertaEncrypt` and `HKCU\Software\Classes\Directory\shell\OmertaEncrypt` |
 
 Keys are regular `.omerta-key` and `.omerta-pub` files, which also work in the terminal. The other options are not kept between sessions.
@@ -228,12 +255,14 @@ There is a single instance: if the app is already open, it receives the paths.
 | `list_keys`, `generate_key`, `import_key`, `export_public_key`, `delete_key`, `key_directory` | Key manager |
 | `initial_request` | Paths received at startup |
 | `shell_integration_status`, `set_shell_integration` | Windows context menu |
+| `check_update`, `install_update` | Finds and installs updates |
 | `default_threads`, `shred_warning`, `licenses` | Number of CPUs, secure deletion warning and licenses |
 
 | Event | When it is emitted |
 |---|---|
 | `job://progress` | During a job |
 | `job://finished` | When a job ends |
+| `update://progress` | During the download of an update |
 | `shell://open` | When another instance sends paths |
 
 The data structures are in `crates/omerta-desktop/src/api.ts` and must match those in `src-tauri/src/jobs.rs`.
@@ -272,7 +301,7 @@ Development mode uses port 1420, which must be free. The installers are NSIS on 
 |---|---|
 | `cargo fmt --all --check` | Code formatting |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Compiler and Clippy warnings |
-| `cargo test` | Core and command-line tool |
+| `cargo test` | Core, updates and command-line tool |
 | `cargo test -p omerta-desktop` | Rust side of the desktop app |
 | `cargo test -p omerta-core --release --test large -- --ignored` | A file over 3 GiB; writes about 3 GiB to the temporary folder |
 | `npm run typecheck` | Interface types; from `crates/omerta-desktop` |

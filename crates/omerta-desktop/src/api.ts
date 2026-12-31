@@ -85,6 +85,18 @@ export interface ShellRequest {
   paths: string[];
 }
 
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  available: boolean;
+}
+
+export interface UpdateProgress {
+  processed: number;
+  /** 0 if unknown. */
+  total: number;
+}
+
 export const api = {
   startJob: (spec: JobSpec) => invoke<number>("start_job", { spec }),
   cancelJob: (jobId: number) => invoke<void>("cancel_job", { jobId }),
@@ -105,6 +117,9 @@ export const api = {
   shellIntegrationStatus: () => invoke<boolean | null>("shell_integration_status"),
   setShellIntegration: (enabled: boolean, label: string) =>
     invoke<void>("set_shell_integration", { enabled, label }),
+  checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  /** On success the app closes and the new version opens. */
+  installUpdate: () => invoke<void>("install_update"),
 };
 
 export function asUiError(error: unknown): UiError {

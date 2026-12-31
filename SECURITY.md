@@ -86,6 +86,18 @@ computer while you use Omertà:
   you need to know who made it. Signatures are encrypt-then-sign: they prove
   who produced the ciphertext, not who wrote the plaintext.
 
+## Updates and network use
+
+Omertà only uses the network for updates: when you press **Check for updates**,
+run `omerta update`, or turn on the check when the app opens (off by default).
+GitHub then sees your IP address, as with any download.
+
+Downloads use HTTPS and must match the SHA-256 published with the release. That
+detects damaged or altered downloads, but the hash comes from the same place as
+the file: updates are **not signed** with a separate key, so someone able to
+publish releases in the GitHub repository could distribute a malicious version.
+Downloading by hand has the same limit.
+
 ## Outputs for other programs
 
 `--format age`, `gpg`, `zip` and `7z` exist so that other programs can open the

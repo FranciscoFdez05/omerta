@@ -383,6 +383,15 @@ main {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
+.updates > .inline {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.updates > .check {
+  margin-left: 0;
+}
+
 /* ----------------------------------------------------- radio choices */
 
 .segmented {

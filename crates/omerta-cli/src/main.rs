@@ -23,7 +23,10 @@ use omerta_core::{
     verify_path,
 };
 
-use args::{Cli, Command, DecryptArgs, EncryptArgs, InspectArgs, KeygenArgs, ModeArg, VerifyArgs};
+use args::{
+    Cli, Command, DecryptArgs, EncryptArgs, InspectArgs, KeygenArgs, ModeArg, UpdateArgs,
+    VerifyArgs,
+};
 use secrets::PasswordSource;
 use ui::{BatchProgress, human_bytes};
 
@@ -87,6 +90,21 @@ impl From<io::Error> for CliError {
     }
 }
 
+impl From<omerta_update::Error> for CliError {
+    fn from(error: omerta_update::Error) -> Self {
+        use omerta_update::Error as UpdateError;
+        Self {
+            code: match &error {
+                UpdateError::Checksum => EXIT_AUTH,
+                UpdateError::NoPackage | UpdateError::DoesNotRun => EXIT_ERROR,
+                UpdateError::Cancelled => EXIT_CANCELLED,
+                _ => EXIT_IO,
+            },
+            message: error.to_string(),
+        }
+    }
+}
+
 type CliResult = Result<(), CliError>;
 
 /// Double clicked in the explorer without arguments: explain instead of
@@ -121,6 +139,7 @@ fn main() -> ExitCode {
         return explainDoubleClick();
     }
     let cli = Cli::parse();
+    omerta_update::clean_previous();
     let cancel = CancelToken::new();
     {
         let cancel = cancel.clone();
@@ -133,6 +152,7 @@ fn main() -> ExitCode {
         Command::Keygen(args) => cmd_keygen(args),
         Command::Inspect(args) => cmd_inspect(args),
         Command::Verify(args) => cmd_verify(args, cli.quiet, &cancel),
+        Command::Update(args) => cmd_update(args, cli.quiet, &cancel),
         Command::Licenses => cmd_licenses(),
     };
     match result {
@@ -144,6 +164,41 @@ fn main() -> ExitCode {
             ExitCode::from(error.code)
         }
     }
+}
+
+fn cmd_update(args: &UpdateArgs, quiet: bool, cancel: &CancelToken) -> CliResult {
+    use omerta_update::{Package, RELEASES_URL, Updater, Version};
+
+    let updater = Updater::default();
+    let release = updater.latest(Package::Cli)?;
+    let current = Version::current();
+    if !release.is_newer() {
+        println!("Omerta {current} is up to date.");
+        return Ok(());
+    }
+    let version = release.version;
+    if args.check {
+        println!("Omerta {version} is available (this is {current}).");
+        println!("Changes: {RELEASES_URL}/tag/v{version}");
+        println!("Run `omerta update` to install it.");
+        return Ok(());
+    }
+
+    let program = omerta_update::current_program()?;
+    let folder = program.parent().unwrap_or(Path::new("."));
+    let bar = ui::download_bar(quiet);
+    let download = updater.download(&release, folder, &mut |received, total| {
+        bar.set_length(total);
+        bar.set_position(received);
+        !cancel.is_cancelled()
+    });
+    bar.finish_and_clear();
+    let download = download?;
+    omerta_update::check_runs(&download, version)?;
+    omerta_update::replace_program(&program, download)?;
+    println!("updated: {current} -> {version}");
+    println!("Changes: {RELEASES_URL}/tag/v{version}");
+    Ok(())
 }
 
 /// A closed pipe (`omerta licenses | more`) is not an error.

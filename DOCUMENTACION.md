@@ -6,6 +6,7 @@ Referencia técnica del proyecto. Para instalarlo y empezar a usarlo, consulta e
 - [Estructura de carpetas](#estructura-de-carpetas)
 - [El núcleo: omerta-core](#el-núcleo-omerta-core)
 - [La herramienta de terminal: omerta-cli](#la-herramienta-de-terminal-omerta-cli)
+- [Actualizaciones](#actualizaciones)
 - [La aplicación de escritorio: omerta-desktop](#la-aplicación-de-escritorio-omerta-desktop)
 - [Formatos de archivo](#formatos-de-archivo)
 - [Compilación](#compilación)
@@ -15,15 +16,16 @@ Referencia técnica del proyecto. Para instalarlo y empezar a usarlo, consulta e
 
 ## Arquitectura
 
-Omertà es un workspace de Cargo con tres crates. Toda la criptografía está en `omerta-core`; los otros dos solo lo llaman.
+Omertà es un workspace de Cargo con cuatro crates. Toda la criptografía está en `omerta-core`, que no usa la red; los demás solo lo llaman.
 
 | Crate | Tipo | Función |
 |---|---|---|
 | `omerta-core` | Biblioteca | Formato, cifrado, derivación de claves, archivos de claves y operaciones con archivos |
+| `omerta-update` | Biblioteca | Busca, descarga y comprueba las actualizaciones |
 | `omerta-cli` | Ejecutable `omerta` | Herramienta de terminal, con `clap` |
 | `omerta-desktop` | Ejecutable `omerta-desktop` | Aplicación de escritorio: Tauri 2 en Rust e interfaz en TypeScript con Vite |
 
-`cargo build` y `cargo test`, sin más opciones, solo tratan el núcleo y la herramienta de terminal (`default-members`), porque el escritorio necesita bibliotecas del sistema en Linux. `fuzz` queda fuera del workspace porque necesita Rust nightly.
+`cargo build` y `cargo test`, sin más opciones, solo tratan el núcleo, las actualizaciones y la herramienta de terminal (`default-members`), porque el escritorio necesita bibliotecas del sistema en Linux. `fuzz` queda fuera del workspace porque necesita Rust nightly.
 
 ## Estructura de carpetas
 
@@ -31,6 +33,7 @@ Omertà es un workspace de Cargo con tres crates. Toda la criptografía está en
 |---|---|
 | `crates/omerta-core/src/` | Código del núcleo |
 | `crates/omerta-core/tests/` | Pruebas de integración (`roundtrip.rs`) y prueba de 3 GiB (`large.rs`) |
+| `crates/omerta-update/src/` | Código de las actualizaciones y sus pruebas |
 | `crates/omerta-cli/src/` | Argumentos, comandos, lectura de contraseñas y progreso |
 | `crates/omerta-cli/tests/` | Pruebas del ejecutable `omerta` |
 | `crates/omerta-desktop/index.html`, `src/` | Interfaz: lógica, textos en español e inglés, desplegables y estilos |
@@ -120,6 +123,7 @@ Los límites se aplican también al leer, para que un archivo malicioso no agote
 | `keygen` | Genera un par de claves |
 | `inspect` | Muestra la cabecera sin descifrar |
 | `verify` | Comprueba la integridad |
+| `update` | Actualiza este programa a la última release de GitHub |
 | `licenses` | Muestra la licencia de Omertà y las de los componentes incluidos |
 
 Todos aceptan `-q` o `--quiet`, que oculta las barras de progreso.
@@ -190,6 +194,28 @@ Acepta `--identity`, `--keyfile`, `--signer` y `--threads`, igual que `decrypt`,
 | Firmado | La firma, que cubre la cabecera y todo el contenido cifrado |
 | Sin firmar | Solo la estructura. El contenido no queda comprobado |
 
+### update
+
+| Opción | Función | Por defecto |
+|---|---|---|
+| `--check` | Solo dice si hay una versión nueva | No |
+
+## Actualizaciones
+
+1. Omertà descarga `SHA256SUMS` de la última release. Los nombres de sus archivos llevan la versión, así que no hace falta nada más para saber si hay una nueva. Los borradores no cuentan.
+2. Si la hay, descarga el archivo de este sistema y comprueba su SHA-256. Si no coincide, lo descarta.
+3. Lo instala según el tipo de programa:
+
+| Programa | Cómo se actualiza |
+|---|---|
+| Escritorio instalado (Windows) | Ejecuta el instalador nuevo con `/P /R /UPDATE`, que conserva la carpeta y los datos y abre la aplicación al terminar |
+| Escritorio portable y Linux | Sustituye su propio archivo y se reinicia |
+| Terminal | Comprueba que la nueva versión funciona en este sistema y sustituye su propio archivo |
+
+En Windows, un programa en marcha no se puede borrar: la versión anterior queda como `.omerta-old` y se elimina la siguiente vez que se abre el programa. El escritorio no se actualiza con trabajos en curso.
+
+Las conexiones usan siempre HTTPS, con los certificados y el proxy del sistema, y no envían ningún dato del usuario. Los archivos no llevan una firma propia: consulta qué implica en [SECURITY.md](SECURITY.md). Los nombres de archivo que genera `scripts/package.py` no deben cambiar, porque las versiones ya instaladas los buscan.
+
 Los códigos de salida están en el [README](README.md#terminal). En `encrypt`, `decrypt` y `verify`, si todos los elementos fallan, el código es el del último error; si solo fallan algunos, es `7`.
 
 ## La aplicación de escritorio: omerta-desktop
@@ -202,7 +228,8 @@ La interfaz recoge las opciones y se las pasa a la parte en Rust. Cada trabajo s
 |---|---|
 | Claves en Windows | `%APPDATA%\io.github.franciscofdez05.omerta\keys` |
 | Claves en Linux | `~/.local/share/io.github.franciscofdez05.omerta/keys` |
-| Idioma y tema | Almacenamiento local del WebView |
+| Idioma, tema y búsqueda de actualizaciones al abrir | Almacenamiento local del WebView |
+| Instalador descargado al actualizar | Carpeta `updates` de la caché de la aplicación; se borra al abrir la nueva versión |
 | Menú contextual de Windows | `HKCU\Software\Classes\*\shell\OmertaEncrypt` y `HKCU\Software\Classes\Directory\shell\OmertaEncrypt` |
 
 Las claves son archivos `.omerta-key` y `.omerta-pub` normales, válidos también en la terminal. Las demás opciones no se guardan entre sesiones.
@@ -228,12 +255,14 @@ Solo hay una instancia: si la aplicación ya está abierta, recibe las rutas.
 | `list_keys`, `generate_key`, `import_key`, `export_public_key`, `delete_key`, `key_directory` | Gestor de claves |
 | `initial_request` | Rutas recibidas al arrancar |
 | `shell_integration_status`, `set_shell_integration` | Menú contextual de Windows |
+| `check_update`, `install_update` | Busca e instala actualizaciones |
 | `default_threads`, `shred_warning`, `licenses` | Número de CPU, aviso del borrado seguro y licencias |
 
 | Evento | Cuándo se emite |
 |---|---|
 | `job://progress` | Durante un trabajo |
 | `job://finished` | Al terminar un trabajo |
+| `update://progress` | Durante la descarga de una actualización |
 | `shell://open` | Cuando otra instancia envía rutas |
 
 La estructura de los datos está en `crates/omerta-desktop/src/api.ts` y debe coincidir con la de `src-tauri/src/jobs.rs`.
@@ -272,7 +301,7 @@ El modo desarrollo usa el puerto 1420, que debe estar libre. Los instaladores so
 |---|---|
 | `cargo fmt --all --check` | Formato del código |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Avisos del compilador y de Clippy |
-| `cargo test` | Núcleo y herramienta de terminal |
+| `cargo test` | Núcleo, actualizaciones y herramienta de terminal |
 | `cargo test -p omerta-desktop` | Parte en Rust del escritorio |
 | `cargo test -p omerta-core --release --test large -- --ignored` | Archivo de más de 3 GiB; escribe unos 3 GiB en la carpeta temporal |
 | `npm run typecheck` | Tipos de la interfaz; desde `crates/omerta-desktop` |
